@@ -127,10 +127,8 @@ class _FileSystemData:
                 reason="Data path doesn't exist", path=self._path
             )
         currently_modified = self.last_modified()
-        if (
-            currently_modified <= last_modified
-            and last_modified <= time.time()
-        ):  # last_modified in future? no!
+        if currently_modified <= last_modified <= time.time():
+            # last_modified in future? no!
             return None
         data = self._retrieve()
         data_format = ''

@@ -322,7 +322,7 @@ SD_MD_FIELDS = {
     # one day maybe uuid
     DMDK_POOLS: (
         lambda s: s.split(",") if s else [],
-        lambda poolUUIDs: ",".join(poolUUIDs),
+        ",".join,
     ),
     DMDK_LOCK_POLICY: (str, str),
     DMDK_LOCK_RENEWAL_INTERVAL_SEC: (
@@ -1700,7 +1700,6 @@ class StorageDomain:
         remove the remnants of the removed images (they could be left sometimes
         (on NFS mostly) due to lazy file removal
         """
-        pass
 
     def getVolumeClass(self):
         """

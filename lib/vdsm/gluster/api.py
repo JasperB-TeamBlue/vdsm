@@ -173,7 +173,6 @@ def createMountBrokerRoot(userName):
             os.makedirs(MOUNT_BROKER_ROOT, 0o711)
         except OSError as e:
             raise ge.GlusterMountBrokerRootCreateFailedException(err=[str(e)])
-    return
 
 
 @gluster_mgmt_api
@@ -263,15 +262,10 @@ def snapshotScheduleFlagUpdate(value):
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             safeWrite(SNAP_SCHEDULER_FLAG_FILE, value)
             fcntl.flock(f, fcntl.LOCK_UN)
-        except IOError as e:
-            os.close(f)
-            raise ge.GlusterSnapshotScheduleFlagUpdateFailedException(
-                err=["unable to get the lock", str(e)]
-            )
         except OSError as e:
             os.close(f)
             raise ge.GlusterSnapshotScheduleFlagUpdateFailedException(
-                err=[str(e)]
+                err=["unable to get the lock", str(e)]
             )
     except (IOError, OSError) as e:
         raise ge.GlusterSnapshotScheduleFlagUpdateFailedException(err=[str(e)])

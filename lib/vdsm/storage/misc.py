@@ -141,10 +141,7 @@ def parseBool(var):
     if isinstance(var, bool):
         return var
     # Transform: str -> bool
-    if var.lower() == 'true':
-        return True
-    else:
-        return False
+    return var.lower() == 'true'
 
 
 UUID_REGEX = re.compile("^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$")
@@ -286,7 +283,7 @@ class DynamicBarrier:
                     "Attempt to exit a barrier without entering"
                 )
             self._busy = False
-            self._cond.notifyAll()
+            self._cond.notify_all()
 
 
 class SamplingMethod:

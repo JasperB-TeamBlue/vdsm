@@ -7,7 +7,6 @@ from os.path import normpath
 import os
 import socket
 from collections import namedtuple
-import sys
 
 from vdsm.config import config
 from vdsm import utils
@@ -228,7 +227,6 @@ class MountConnection(Connection):
                     self.getMountObj().getRecord().fs_file
                 )
             except se.StorageServerAccessPermissionError as ssape:
-                t, v, tb = sys.exc_info()
                 try:
                     self.disconnect()
                 except OSError:

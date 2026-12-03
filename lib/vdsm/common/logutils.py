@@ -114,7 +114,7 @@ class SimpleLogAdapter(logging.LoggerAdapter):
 
             "(task='xxxyyy', res='foo.bar.baz') Message"
         """
-        super().__init__(logger)
+        super().__init__(logger, extra=None)
         items = ", ".join("%s='%s'" % (k, v) for k, v in context.items())
         self.prefix = "(%s) " % items
 

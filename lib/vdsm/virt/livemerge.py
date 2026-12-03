@@ -209,7 +209,7 @@ class Job:
     @classmethod
     def from_dict(cls, d):
         return cls(
-            id=d["id"],
+            job_id=d["id"],
             drive=d["drive"],
             disk=d["disk"],
             top=d["top"],
@@ -631,7 +631,7 @@ class DriveMerger:
         Create new untracked job.
         """
         return Job(
-            id=job_id,
+            job_id=job_id,
             drive=drive.name,
             disk={
                 "poolID": drive.poolID,
@@ -650,10 +650,8 @@ class DriveMerger:
         """
         for job in self._jobs.values():
             if all(
-                [
-                    bool(drive[x] == job.disk[x])
-                    for x in ('imageID', 'domainID', 'volumeID')
-                ]
+                drive[x] == job.disk[x]
+                for x in ('imageID', 'domainID', 'volumeID')
             ):
                 return job
         raise LookupError("No job found for drive %r" % drive.name)

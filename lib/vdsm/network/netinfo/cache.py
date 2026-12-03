@@ -67,7 +67,8 @@ def add_qos_info_to_devices(nets_info, devices_info):
     """Update Qos data from networks on corresponding nic/bond"""
 
     qos_list = _get_qos_info_from_net(nets_info)
-    qos_list and _add_qos_info_to_southbound(qos_list, devices_info)
+    if qos_list:
+        _add_qos_info_to_southbound(qos_list, devices_info)
 
 
 def _create_default_extra_info(devices):

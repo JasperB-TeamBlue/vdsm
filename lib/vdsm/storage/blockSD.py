@@ -1549,7 +1549,9 @@ class BlockStorageDomain(sd.StorageDomain):
         ]
         rc, out, err = misc.execCmd(cmd, sudo=True)
         if rc != 0:
-            self.log.error("failed to chown %s", masterDir)
+            self.log.error(
+                "failed to chown %s out=%s err=%s", masterDir, out, err
+            )
 
     @classmethod
     def __handleStuckUmount(cls, masterDir):

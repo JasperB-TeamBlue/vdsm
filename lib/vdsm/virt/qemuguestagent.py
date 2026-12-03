@@ -754,9 +754,9 @@ class QemuGuestAgentPoller:
         ret = self.call_qga_command(vm, _QEMU_GUEST_INFO_COMMAND)
         if ret is not None:
             caps['version'] = ret['version']
-            caps['commands'] = set(
-                [c['name'] for c in ret['supported_commands'] if c['enabled']]
-            )
+            caps['commands'] = {
+                c['name'] for c in ret['supported_commands'] if c['enabled']
+            }
         self.log.debug('QEMU-GA caps (vm_id=%s): %r', vm.id, caps)
         old_caps = self.get_caps(vm.id)
         self.update_caps(vm.id, caps)

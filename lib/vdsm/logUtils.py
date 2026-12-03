@@ -12,7 +12,8 @@ should be drop, letting the application define them (without exposing this
 to users).
 """
 
-from vdsm.common.logutils import (  # NOQA: F401 (unused import)
+# pylint: disable=unused-import
+from vdsm.common.logutils import (  # noqa: F401
     TimezoneFormatter,
     UserGroupEnforcingHandler,
 )

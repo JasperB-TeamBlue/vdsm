@@ -92,7 +92,7 @@ class BaseConfig:
 
     def __bool__(self):
         # TODO: The new devices config is not handled
-        return True if self.networks or self.bonds else False
+        return bool(self.networks or self.bonds)
 
     @staticmethod
     def _confDictDiff(lhs, rhs):

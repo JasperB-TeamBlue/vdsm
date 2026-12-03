@@ -104,7 +104,6 @@ def servicesAction(serviceNames, action):
     {'services': [
         {'name': SERVICE_NAME, 'status': STATUS, 'message': MESSAGE},..]}
     """
-    action = action
     return _action(serviceNames, action)
 
 

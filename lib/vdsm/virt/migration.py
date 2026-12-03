@@ -706,9 +706,7 @@ class SourceThread:
             if numatune is not None:
                 for memnode in vmxml.find_all(numatune, 'memnode'):
                     cellid = int(memnode.get('cellid'))
-                    if cellid >= 0 and cellid < len(
-                        self._destination_numa_nodesets
-                    ):
+                    if 0 <= cellid < len(self._destination_numa_nodesets):
                         memnode.set(
                             'nodeset', self._destination_numa_nodesets[cellid]
                         )
@@ -790,10 +788,12 @@ class SourceThread:
         init = [downtime_action(next(downtimes))]
         stalling = []
         limit = 1
+        last = None
         for d in downtimes:
             stalling.append({'action': downtime_action(d), 'limit': limit})
             limit += 1
-        stalling.append({'action': downtime_action(d), 'limit': 42})
+            last = d
+        stalling.append({'action': downtime_action(last), 'limit': 42})
         stalling.append(
             {'action': {'params': [], 'name': 'abort'}, 'limit': -1}
         )

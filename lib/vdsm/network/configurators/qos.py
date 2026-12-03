@@ -241,9 +241,7 @@ def _is_explicit_defined_default_class(dev):
 
 def _max_hfsc_ls_rate(dev):
     return max(
-        [
-            cls['hfsc']['ls']['m2']
-            for cls in tc.classes(dev)
-            if cls['kind'] == 'hfsc' and 'root' not in cls
-        ]
+        cls['hfsc']['ls']['m2']
+        for cls in tc.classes(dev)
+        if cls['kind'] == 'hfsc' and 'root' not in cls
     )

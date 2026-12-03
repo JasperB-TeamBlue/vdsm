@@ -3547,7 +3547,7 @@ class HSM:
             volUUIDs = list(vols)
         else:
             volUUIDs = [k for k, v in vols.items() if imgUUID in v.imgs]
-        return dict(uuidlist=volUUIDs)
+        return {'uuidlist': volUUIDs}
 
     @public
     def dumpStorageDomain(self, sdUUID, full=False):
@@ -3570,7 +3570,7 @@ class HSM:
         dom = sdCache.produce(sdUUID)
         # Make sure we are not reading stale metadata.
         dom.invalidateMetadata()
-        return dict(result=dom.dump(full=full))
+        return {'result': dom.dump(full=full)}
 
     @public
     def getImagesList(self, sdUUID):

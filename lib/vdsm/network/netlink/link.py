@@ -123,8 +123,8 @@ def _get_link(name=None, index=0, sock=None):
 
     try:
         if sock is None:
-            with _pool.socket() as sock:
-                link = libnl.rtnl_link_get_kernel(sock, index, name)
+            with _pool.socket() as nl_sock:
+                link = libnl.rtnl_link_get_kernel(nl_sock, index, name)
         else:
             link = libnl.rtnl_link_get_kernel(sock, index, name)
     except IOError as ioe:

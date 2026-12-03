@@ -47,7 +47,7 @@ def retry(
             if tries == 0:
                 raise
 
-            if (timeout > 0) and ((monotonic_time() - startTime) > timeout):
+            if 0 < timeout < monotonic_time() - startTime:
                 raise
 
             if stopCallback is not None and stopCallback():

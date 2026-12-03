@@ -41,8 +41,8 @@ def indent(element, level=0, s="    "):
             element.text = i + s
         if not element.tail or not element.tail.strip():
             element.tail = i
-        for element in element:
-            indent(element, level + 1, s)
+        for child in element:
+            indent(child, level + 1, s)
         if not element.tail or not element.tail.strip():
             element.tail = i
     else:

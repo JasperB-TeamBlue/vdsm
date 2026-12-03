@@ -126,7 +126,7 @@ class StorageDomainCache:
         finally:
             with self._syncroot:
                 self.__inProgress.remove(sdUUID)
-                self._syncroot.notifyAll()
+                self._syncroot.notify_all()
 
     def _findDomain(self, sdUUID):
         try:

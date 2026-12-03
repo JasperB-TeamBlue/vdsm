@@ -1052,7 +1052,7 @@ class TaskInProgress(GeneralException):
     msg = "Running Task in progress"
 
     def __init__(self, spUUID, task):
-        self.value = "Pool %s task %s" % (spUUID, task)
+        super().__init__("Pool %s task %s" % (spUUID, task))
 
 
 class TaskMetaDataSaveError(GeneralException):
@@ -1357,7 +1357,7 @@ class LVMCommandError(StorageException):
 
     def lv_in_use(self):
         in_use = r"^Logical volume \S* in use.$"
-        return any([re.search(in_use, x.strip()) for x in self.err])
+        return any(re.search(in_use, x.strip()) for x in self.err)
 
     @classmethod
     def from_lvmerror(cls, e):
@@ -1917,7 +1917,7 @@ class MetaDataGeneralError(StorageException):
     code = 749
     msg = "General Meta data error"
 
-    def __init__(self, value):
+    def __init__(self, value=None):
         super().__init__(value)
 
 

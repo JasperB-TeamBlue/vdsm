@@ -299,14 +299,14 @@ def createBrick(
 
     # raise an error when any device not actually found in the given list
     notFoundList = set(devNameList).difference(
-        set([dev.name for dev in deviceList])
+        {dev.name for dev in deviceList}
     )
     if notFoundList:
         raise ge.GlusterHostStorageDeviceNotFoundException(notFoundList)
 
     # raise an error when any device is used already in the given list
     inUseList = set(devNameList).difference(
-        set([not _canCreateBrick(dev) or dev.name for dev in deviceList])
+        {not _canCreateBrick(dev) or dev.name for dev in deviceList}
     )
     if inUseList:
         raise ge.GlusterHostStorageDeviceInUseException(inUseList)

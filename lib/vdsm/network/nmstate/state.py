@@ -47,7 +47,7 @@ class NetworkingState:
     def state(self):
         state = {}
         if self._ifaces_state:
-            interfaces = [ifstate for ifstate in self._ifaces_state.values()]
+            interfaces = list(self._ifaces_state.values())
             state[Interface.KEY] = sorted(
                 interfaces, key=lambda d: d[Interface.NAME]
             )

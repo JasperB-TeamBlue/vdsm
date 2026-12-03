@@ -177,7 +177,7 @@ def update():
     new_distances = defaultdict(dict)
     sockets = set()
     siblings = set()
-    new_core_cpus = defaultdict(lambda: set())  # Sets of CPU IDs
+    new_core_cpus = defaultdict(set)  # Sets of CPU IDs
     online_cpus = []
     new_cpu_info = []
 

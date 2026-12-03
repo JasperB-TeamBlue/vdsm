@@ -134,7 +134,7 @@ class SubchainInfo(properties.Owner):
         dom = sdCache.produce_manifest(self.sd_id)
         for vol_id in chain_to_prepare:
             vol = dom.produceVolume(self.img_id, vol_id)
-            rw = True if vol_id == self.base_id else False
+            rw = vol_id == self.base_id
             # TODO: to improve this late to use subchain.top_vol
             # subchain.base_vol.
             vol.prepare(rw=rw, justme=True)

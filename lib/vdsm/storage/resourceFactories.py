@@ -98,7 +98,7 @@ class ImageResourceFactory(rm.SimpleResourceFactory):
         """
         # Must be imported here due to import cycles.
         # TODO: Move getChain to another module to we can use normal import.
-        import vdsm.storage.image as image
+        from vdsm.storage import image
 
         volResourcesList = []
         template = None

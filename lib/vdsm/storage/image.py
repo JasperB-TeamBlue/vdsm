@@ -131,8 +131,7 @@ class Image:
             chain_allocation = template.getVolumeSize()
         for vol in chain:
             chain_allocation += vol.getVolumeSize()
-        if chain_allocation > capacity:
-            chain_allocation = capacity
+        chain_allocation = min(chain_allocation, capacity)
         # allocate %10 more for cow metadata
         chain_allocation = int(chain_allocation * sc.COW_OVERHEAD)
         return chain_allocation

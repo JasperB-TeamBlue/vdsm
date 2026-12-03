@@ -216,7 +216,7 @@ class AsyncClient:
         self.queue_frame(Frame(Command.RECEIPT, headers))
 
     def restore_subscriptions(self):
-        subs = [sub for sub in self._subscriptions.values()]
+        subs = list(self._subscriptions.values())
         self._subscriptions.clear()
 
         for sub in subs:
@@ -312,19 +312,17 @@ class ClientRpcTransportAdapter:
         self._subs = {}
 
         # Subscribe to main RPC queue
-        self.subscribe(response_queue, lambda msg: self._message_handler(msg))
-
-    """
-    In order to process message we need to set message
-    handler which is responsible for processing jsonrpc
-    content of the message. Currently this function is
-    called only from JsonRpcClient to set the callback.
-    """
+        self.subscribe(response_queue, self._message_handler)
 
     def set_message_handler(self, handler):
         """
         Set a callback which handles messages received
         from the main RPC queue.
+
+        In order to process a message we need to set the message
+        handler which is responsible for processing the jsonrpc
+        content of the message. Currently this function is
+        called only from JsonRpcClient to set the callback.
 
         :param handler: Callback to handle incoming messages
         :type handler: function (string) -> ()

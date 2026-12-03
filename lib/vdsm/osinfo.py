@@ -273,9 +273,7 @@ def package_versions():
                         )
                     )
                 except StopIteration:
-                    logging.debug(
-                        "rpm package %s not found", KEY_PACKAGES[pkg]
-                    )
+                    logging.debug("rpm package %s not found", names)
                 else:
                     pkgs[pkg] = {
                         'version': mi['version'],

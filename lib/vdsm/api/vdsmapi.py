@@ -454,9 +454,7 @@ class Schema:
                     params_dict[name].append(value)
 
         elif arg_type.get('type') == 'enum':
-            params_dict[name] = 'enum {}'.format(
-                [value for value in arg_type.get('values')]
-            )
+            params_dict[name] = 'enum {}'.format(list(arg_type.get('values')))
 
         elif arg_type.get('type') == 'alias':
             params_dict[name] = arg_type.get('name')

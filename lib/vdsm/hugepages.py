@@ -241,11 +241,9 @@ def calculate_required_deallocation(vm_hugepages, vm_hugepagesz):
 def _all_vm_hugepages(cif, vm_hugepages, vm_hugepagesz):
     return (
         sum(
-            [
-                vm.nr_hugepages
-                for vm in cif.getVMs().values()
-                if vm.hugepagesz == vm_hugepagesz
-            ]
+            vm.nr_hugepages
+            for vm in cif.getVMs().values()
+            if vm.hugepagesz == vm_hugepagesz
         )
         - vm_hugepages
     )

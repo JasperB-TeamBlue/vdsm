@@ -214,7 +214,7 @@ def replace_cpu_pinning(vm, dom, target_vcpupin):
         # First modify existing elements
         for vcpupin in vmxml.find_all(cputune, 'vcpupin'):
             vcpu_id = int(vcpupin.get('vcpu'))
-            if vcpu_id >= 0 and vcpu_id < len(target_vcpupin):
+            if 0 <= vcpu_id < len(target_vcpupin):
                 vcpupin.set('cpuset', str(target_vcpupin[vcpu_id]))
                 target_vcpupin[vcpu_id] = None
         # Now create elements for pinning that was not there before.

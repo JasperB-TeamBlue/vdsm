@@ -7,7 +7,10 @@ Internal errors.
 For public error see lib.vdsm.common.exception.
 """
 
-from vdsm.common.errors import Base  # noqa: F401 (unused import)
+# pylint: disable=unused-import
+from vdsm.common.errors import (  # noqa: F401
+    Base,
+)
 
 
 class StorageUnavailableError(Exception):

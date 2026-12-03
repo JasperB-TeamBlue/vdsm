@@ -865,7 +865,7 @@ class Vm:
         )
 
     def normalizeDrivesIndices(self, confDrives):
-        drives = [(order, drv) for order, drv in enumerate(confDrives)]
+        drives = list(enumerate(confDrives))
         indexed = []
         for order, drv in drives:
             idx = drv.get('index')
@@ -5209,7 +5209,7 @@ class Vm:
 
         if "drive_spec" in cdromspec:
             drive_spec = cdromspec["drive_spec"]
-            force = True if drive_spec else False
+            force = bool(drive_spec)
             self._change_cd(blockdev, drive_spec, iface, force=force)
         else:
             # Old way how to change CD. Kept for backward compatibility.

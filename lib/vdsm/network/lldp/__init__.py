@@ -44,7 +44,7 @@ class LldpAPI:
         raise NotImplementedError
 
     @staticmethod
-    def is_active(iface):
+    def is_active():
         raise NotImplementedError
 
 

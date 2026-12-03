@@ -129,9 +129,9 @@ class Register:
             e=self.engine_fqdn, u=ucmd, c="get-version"
         )
 
-        self.logger.debug("Get version via: {0}".format(__GET_VERSION))
+        self.logger.debug("Get version via: %s", __GET_VERSION)
 
-        res = requests.get(__GET_VERSION, verify=False)
+        res = requests.get(__GET_VERSION, verify=False, timeout=30)
         if res.status_code != 200:
             raise RuntimeError("Cannot get registration version from Engine!")
 
@@ -206,7 +206,9 @@ class Register:
         else:
             cert_validation = False
 
-        res = requests.get("{u}".format(u=url), verify=cert_validation)
+        res = requests.get(
+            "{u}".format(u=url), verify=cert_validation, timeout=30
+        )
         if res.status_code != 200:
             raise requests.RequestException(
                 "http response was non OK, code {r}".format(r=res.status_code)

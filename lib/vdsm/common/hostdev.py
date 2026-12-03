@@ -733,7 +733,7 @@ def list_by_caps(caps=None):
             will be returned (e.g. ['pci', 'usb'] -> pci and usb devices)
     """
     devices = {}
-    flags = sum([_LIBVIRT_DEVICE_FLAGS[cap] for cap in caps or []])
+    flags = sum(_LIBVIRT_DEVICE_FLAGS[cap] for cap in caps or [])
     libvirt_devices, _ = _get_devices_from_libvirt(flags)
 
     for devName, params in libvirt_devices.items():

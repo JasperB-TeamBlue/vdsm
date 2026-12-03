@@ -157,7 +157,7 @@ def compatible_cpu_models():
         and 'POWER8' not in compatible_models
     ):
         compatible_models.append('POWER8')
-    return list(set(["model_" + model for model in compatible_models]))
+    return list({"model_" + model for model in compatible_models})
 
 
 @cache.memoized

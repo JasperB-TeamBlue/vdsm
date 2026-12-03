@@ -200,13 +200,9 @@ class DynamicBridge:
             else:
                 ret = retfield(result)
         elif _glusterEnabled and className.startswith('Gluster'):
-            ret = dict(
-                [
-                    (key, value)
-                    for key, value in result.items()
-                    if key != 'status'
-                ]
-            )
+            ret = {
+                key: value for key, value in result.items() if key != 'status'
+            }
         else:
             ret = self._get_result(result, retfield)
 
