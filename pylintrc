@@ -52,13 +52,6 @@ confidence=
 # E = error
 # F = fatal
 
-# Enable the message, report, category or checker with the given id(s). You can
-# either give multiple identifiers separated by comma (,) or put this option
-# multiple time. See also the "--disable" option for examples.
-#
-# Enable *E*rror and *F*atal categories only
-enable=E,F
-
 # Disable the message, report, category or checker with the given id(s). You
 # can either give multiple identifiers separated by comma (,) or put this
 # option multiple times (only on the command line, not in the configuration
@@ -69,10 +62,24 @@ enable=E,F
 # no Warning level messages displayed, use"--disable=all --enable=classes
 # --disable=W"
 #
-# Disable *C*onvention, *I*info, *R*efactor, *W*arnings and individual faulty checks.
-# see https://github.com/PyCQA/pylint/issues/782
-# remove once we upgrade to pylint 2.0+
-disable=C,I,R,W,not-context-manager
+# Disable specific warnings that currently require too big of a refactor to fix.
+# W0707: Consider explicitly re-raising errors using the 'from' keyword
+# W0702: no exception type(s) specified
+# W0613: Unused argument
+# W1514: unspecified encoding
+# R1705, R1720, R1723, R1724: unneeded else or elif after return, break, continue or raise
+# R0917: Too many positional arguments
+# W0603: Using the global statement
+# W0511: TODO/FIXME comments
+# R0801: Similar lines in multiple files
+# R0903: Too few public methods
+# R0913: Too many arguments in function / method definition
+# R0914: Too many local variables
+# W0718: Broad exception 
+# R0902: Too many instance attributes
+# R0912: Too many branches
+# W0212: Access to a protected member of a class
+disable=C,I,W0707,W0702,W0613,W1514,W0603,R1705,R1720,R0917,R1723,R1724,W0511,R0801,R0903,R0913,R0914,W0718,R0902,R0912,W0212
 
 [REPORTS]
 
