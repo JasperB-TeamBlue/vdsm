@@ -192,7 +192,7 @@ def mountMetaVolume(metaVolumeName):
                 err=["fstab update failed", str(e)]
             )
         except ge.GlusterHostStorageDeviceFsTabFoundException as e:
-            logging.warn(e.message)
+            logging.warning(e.message)
 
     _metaVolumeFstabUpdate(metaVolumeName)
 
@@ -202,9 +202,10 @@ def mountMetaVolume(metaVolumeName):
                 os.path.realpath(META_VOL_MOUNT_POINT)
             ).fs_spec
             if fs_spec.endswith(META_VOLUME):
-                logging.warn(
-                    "Meta Volume %s already mounted at %s"
-                    % (META_VOLUME, META_VOL_MOUNT_POINT)
+                logging.warning(
+                    "Meta Volume %s already mounted at %s",
+                    META_VOLUME,
+                    META_VOL_MOUNT_POINT,
                 )
                 return True
             else:
@@ -286,7 +287,7 @@ def processesStop():
         raise ge.GlusterProcessesStopFailedException(e.rc)
 
 
-class GlusterApi(object):
+class GlusterApi:
     """
     The gluster interface of vdsm.
 
@@ -310,7 +311,7 @@ class GlusterApi(object):
         brickList,
         replicaCount=0,
         stripeCount=0,
-        transportList=[],
+        transportList=None,
         force=False,
         arbiter=False,
         options=None,
@@ -320,7 +321,7 @@ class GlusterApi(object):
             brickList,
             replicaCount,
             stripeCount,
-            transportList,
+            transportList if transportList is not None else [],
             force,
             arbiter,
         )
@@ -555,7 +556,9 @@ class GlusterApi(object):
         return {'services': status}
 
     @exportAsVerb
-    def tasksList(self, taskIds=[], options=None):
+    def tasksList(self, taskIds=None, options=None):
+        if taskIds is None:
+            taskIds = []
         status = self.svdsmProxy.glusterTasksList(taskIds)
         return {'tasks': status}
 
@@ -805,9 +808,11 @@ class GlusterApi(object):
         mountPoint,
         devList,
         fsType=None,
-        raidParams={},
+        raidParams=None,
         options=None,
     ):
+        if raidParams is None:
+            raidParams = {}
         status = self.svdsmProxy.glusterCreateBrick(
             name, mountPoint, devList, fsType, raidParams
         )

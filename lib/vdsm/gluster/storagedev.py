@@ -167,8 +167,11 @@ def storageDevicesList():
 
 @gluster_mgmt_api
 def createBrick(
-    brickName, mountPoint, devNameList, fsType=DEFAULT_FS_TYPE, raidParams={}
+    brickName, mountPoint, devNameList, fsType=DEFAULT_FS_TYPE, raidParams=None
 ):
+    if raidParams is None:
+        raidParams = {}
+
     def _getDeviceList(devNameList):
         return [
             blivetEnv.devicetree.getDeviceByName(devName.split("/")[-1])
@@ -347,21 +350,27 @@ def createBrick(
     blivetEnv.doIt()
 
     if fsType != DEFAULT_FS_TYPE:
-        log.error("fstype %s is currently unsupported" % fsType)
+        log.error("fstype %s is currently unsupported", fsType)
         raise ge.GlusterHostStorageDeviceMkfsFailedException(fsType)
 
     get_format = blivet.formats.get_format  # pylint: disable=no-member
 
-    format = get_format(
+    device_format = get_format(
         DEFAULT_FS_TYPE, device=thinlv.path, mountopts=DEFAULT_MOUNT_OPTIONS
     )
-    format._defaultFormatOptions = ["-f", "-i", "size=512", "-n", "size=8192"]
+    device_format._defaultFormatOptions = [
+        "-f",
+        "-i",
+        "size=512",
+        "-n",
+        "size=8192",
+    ]
     if raidParams.get('type') == '6':
-        format._defaultFormatOptions += [
+        device_format._defaultFormatOptions += [
             "-d",
             "sw=%s,su=%sk" % (count, raidParams.get('stripeSize')),
         ]
-    blivetEnv.formatDevice(thinlv, format)
+    blivetEnv.formatDevice(thinlv, device_format)
     blivetEnv.doIt()
 
     try:
