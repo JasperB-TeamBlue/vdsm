@@ -29,20 +29,20 @@ E_NOT_RUNNING = 1
 E_TIMEOUT = 2
 
 
-class EventType(object):
+class EventType:
     DATA = 0
     EXCEPTION = 30
     STOP = 31
     TIMEOUT = 32
 
 
-class Event(object):
-    def __init__(self, type, data=None):
-        self.type = type
+class Event:
+    def __init__(self, event_type, data=None):
+        self.type = event_type
         self.data = data or {}
 
 
-class MonitorError(Exception):
+class MonitorError(RuntimeError):
     pass
 
 
@@ -108,6 +108,8 @@ class Monitor:
         self._c_callback_function = c_callback_function
         self._timeout = timeout
         self._silent_timeout = silent_timeout
+        self._end_time = None
+        self._pipetrick = None
         if groups:
             unknown_groups = frozenset(groups).difference(
                 frozenset(libnl.GROUPS)

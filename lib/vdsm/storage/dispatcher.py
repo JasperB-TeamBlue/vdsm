@@ -15,7 +15,7 @@ def exported(f):
     return f
 
 
-class Dispatcher(object):
+class Dispatcher:
     log = logging.getLogger('storage.dispatcher')
 
     STATUS_OK = {'status': {'code': 0, 'message': "OK"}}
@@ -39,7 +39,8 @@ class Dispatcher(object):
                 if hasattr(self, funcName):
                     self.log.error(
                         "StorageDispatcher: init - multiple public"
-                        " functions with same name: %s" % funcName
+                        " functions with same name: %s",
+                        funcName,
                     )
                     continue
                 # Create a new entry in instance's "dict" that will mask the
@@ -80,15 +81,13 @@ class Dispatcher(object):
 
                     return se.generateResponse(e)
             except:
-                try:
-                    # We should never reach this
-                    self.log.exception(
-                        "Unhandled exception (name=%s, args=%s, kwargs=%s)",
-                        name,
-                        args,
-                        kwargs,
-                    )
-                finally:
-                    return self.STATUS_ERROR.copy()
+                # We should never reach this
+                self.log.exception(
+                    "Unhandled exception (name=%s, args=%s, kwargs=%s)",
+                    name,
+                    args,
+                    kwargs,
+                )
+                return self.STATUS_ERROR.copy()
 
         return wrapper

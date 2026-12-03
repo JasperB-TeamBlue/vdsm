@@ -89,7 +89,7 @@ class SPM_Extend_Message:
             or 'volumeID' not in volumeData
         ):
             self.log.error(
-                'create extend msg failed for volume: %s, size:' ' %d',
+                'create extend msg failed for volume: %s, size: %d',
                 '-'.join(volumeData.values()),
                 newSize,
             )
@@ -148,7 +148,7 @@ class SPM_Extend_Message:
 
     @classmethod
     def processRequest(cls, pool, msgID, payload):
-        cls.log.debug("processRequest, payload:" + repr(payload))
+        cls.log.debug("processRequest, payload: %s", repr(payload))
         sdOffset = 5
         volumeOffset = sdOffset + PACKED_UUID_SIZE
         sizeOffset = volumeOffset + PACKED_UUID_SIZE
@@ -188,7 +188,7 @@ class SPM_Extend_Message:
                 msg = SPM_Extend_Message(volume, 0)
         finally:
             pool.spmMailer.sendReply(msgID, msg)
-            return {'status': {'code': 0, 'message': 'Done'}}
+        return {'status': {'code': 0, 'message': 'Done'}}
 
 
 class HSM_Mailbox:
@@ -212,8 +212,8 @@ class HSM_Mailbox:
         self._inbox = inbox
         if not os.path.exists(self._inbox):
             self.log.error(
-                "HSM_Mailbox create failed - inbox %s does not "
-                "exist" % repr(self._inbox)
+                "HSM_Mailbox create failed - inbox %s does not exist",
+                repr(self._inbox),
             )
             raise RuntimeError(
                 "HSM_Mailbox create failed - inbox %s does not "
@@ -222,8 +222,8 @@ class HSM_Mailbox:
         self._outbox = outbox
         if not os.path.exists(self._outbox):
             self.log.error(
-                "HSM_Mailbox create failed - outbox %s does not "
-                "exist" % repr(self._outbox)
+                "HSM_Mailbox create failed - outbox %s does not exist",
+                repr(self._outbox),
             )
             raise RuntimeError(
                 "HSM_Mailbox create failed - outbox %s does "
@@ -237,7 +237,7 @@ class HSM_Mailbox:
             monitorInterval,
             eventInterval,
         )
-        self.log.debug('HSM_MailboxMonitor created for pool %s' % self._poolID)
+        self.log.debug('HSM_MailboxMonitor created for pool %s', self._poolID)
 
     def sendExtendMsg(self, volumeData, newSize, callbackFunction=None):
         msg = SPM_Extend_Message(volumeData, newSize, callbackFunction)
@@ -259,7 +259,7 @@ class HSM_Mailbox:
         return self._mailman.wait(timeout)
 
 
-class HSM_MailMonitor(object):
+class HSM_MailMonitor:
     log = logging.getLogger('storage.mailbox')
 
     def __init__(
@@ -310,7 +310,7 @@ class HSM_MailMonitor(object):
 
     def _initMailbox(self):
         # Sync initial incoming mail state with storage view
-        rc, out, err = _mboxExecCmd(self._inCmd, raw=True)
+        rc, out, _ = _mboxExecCmd(self._inCmd, raw=True)
         if rc == 0:
             self._incomingMail = out
             self._init = True
@@ -382,7 +382,7 @@ class HSM_MailMonitor(object):
 
             try:
                 self.log.debug(
-                    "HSM_MailboxMonitor(%s/%s) - Checking reply: " "%s",
+                    "HSM_MailboxMonitor(%s/%s) - Checking reply: %s",
                     self._msgCounter,
                     MESSAGES_PER_MAILBOX,
                     repr(newMsg),
@@ -390,9 +390,9 @@ class HSM_MailMonitor(object):
                 msg.checkReply(newMsg)
                 if msg.callback:
                     try:
-                        id = str(uuid.uuid4())
+                        str_uuid = str(uuid.uuid4())
                         if not self.tp.queueTask(
-                            id, runTask, (msg.callback, msg.volumeData)
+                            str_uuid, runTask, (msg.callback, msg.volumeData)
                         ):
                             raise Exception()
                     except:
@@ -429,7 +429,7 @@ class HSM_MailMonitor(object):
     def _checkForMail(self):
         # self.log.debug("HSM_MailMonitor - checking for mail")
         # self.log.debug("Running command: " + str(self._inCmd))
-        rc, in_mail, err = _mboxExecCmd(self._inCmd, raw=True)
+        rc, in_mail, _ = _mboxExecCmd(self._inCmd, raw=True)
         if rc:
             raise RuntimeError(
                 "_handleResponses.Could not read mailbox - rc " "%s" % rc
@@ -467,8 +467,8 @@ class HSM_MailMonitor(object):
                     break
             if duplicate:
                 self.log.debug(
-                    "HSM_MailMonitor - ignoring duplicate message "
-                    "%s" % (repr(message))
+                    "HSM_MailMonitor - ignoring duplicate message %s",
+                    repr(message),
                 )
                 return
         if freeSlot is None:
@@ -489,15 +489,13 @@ class HSM_MailMonitor(object):
         )
         self.log.debug(
             "HSM_MailMonitor - start: %s, end: %s, len: %s, "
-            "message(%s/%s): %s"
-            % (
-                start,
-                end,
-                len(self._outgoingMail),
-                self._msgCounter,
-                MESSAGES_PER_MAILBOX,
-                repr(self._outgoingMail[start:end]),
-            )
+            "message(%s/%s): %s",
+            start,
+            end,
+            len(self._outgoingMail),
+            self._msgCounter,
+            MESSAGES_PER_MAILBOX,
+            repr(self._outgoingMail[start:end]),
         )
 
     def _run(self):
@@ -673,8 +671,8 @@ class SPM_MailMonitor:
         self._inbox = inbox
         if not os.path.exists(self._inbox):
             self.log.error(
-                "SPM_MailMonitor create failed - inbox %s does not "
-                "exist" % repr(self._inbox)
+                "SPM_MailMonitor create failed - inbox %s does not exist",
+                repr(self._inbox),
             )
             raise RuntimeError(
                 "SPM_MailMonitor create failed - inbox %s does "
@@ -683,8 +681,8 @@ class SPM_MailMonitor:
         self._outbox = outbox
         if not os.path.exists(self._outbox):
             self.log.error(
-                "SPM_MailMonitor create failed - outbox %s does "
-                "not exist" % repr(self._outbox)
+                "SPM_MailMonitor create failed - outbox %s does not exist",
+                repr(self._outbox),
             )
             raise RuntimeError(
                 "SPM_MailMonitor create failed - outbox %s "
@@ -719,20 +717,20 @@ class SPM_MailMonitor:
 
         # Clear outgoing mail
         self.log.debug(
-            "SPM_MailMonitor - clearing outgoing mail, command is: " "%s",
+            "SPM_MailMonitor - clearing outgoing mail, command is: %s",
             self._outCmd,
         )
         cmd = self._outCmd + ['bs=' + str(self._outMailLen)]
-        rc, out, err = _mboxExecCmd(cmd, data=self._outgoingMail)
+        rc, _, _ = _mboxExecCmd(cmd, data=self._outgoingMail)
         if rc:
             self.log.warning(
-                "SPM_MailMonitor couldn't clear outgoing mail, " "dd failed"
+                "SPM_MailMonitor couldn't clear outgoing mail, dd failed"
             )
 
         self._thread = concurrent.thread(
             self._run, name="mailbox-spm", log=self.log
         )
-        self.log.debug('SPM_MailMonitor created for pool %s' % self._poolID)
+        self.log.debug('SPM_MailMonitor created for pool %s', self._poolID)
 
     def start(self):
         self._thread.start()
@@ -850,14 +848,13 @@ class SPM_MailMonitor:
                     if msgType in self._messageTypes:
                         # Use message class to process request according to
                         # message specific logic
-                        id = str(uuid.uuid4())
+                        str_uuid = str(uuid.uuid4())
                         self.log.debug(
-                            "SPM_MailMonitor: processing request: "
-                            "%s"
-                            % repr(newMail[msgStart : msgStart + MESSAGE_SIZE])
+                            "SPM_MailMonitor: processing request: %s",
+                            repr(newMail[msgStart : msgStart + MESSAGE_SIZE]),
                         )
                         res = self.tp.queueTask(
-                            id,
+                            str_uuid,
                             runTask,
                             (
                                 self._messageTypes[msgType],
@@ -899,7 +896,7 @@ class SPM_MailMonitor:
             cmd = self._inCmd + ['bs=' + str(self._outMailLen)]
             # self.log.debug("SPM_MailMonitor - reading incoming mail, "
             #               "command: " + str(cmd))
-            rc, in_mail, err = _mboxExecCmd(cmd, raw=True)
+            rc, in_mail, _ = _mboxExecCmd(cmd, raw=True)
             if rc:
                 raise IOError(
                     errno.EIO,
@@ -917,13 +914,13 @@ class SPM_MailMonitor:
                     repr(in_mail[:80]),
                 )
                 raise RuntimeError(
-                    "_handleRequests._checkForMail - Could not " "read mailbox"
+                    "_handleRequests._checkForMail - Could not read mailbox"
                 )
             # self.log.debug("Parsing inbox content: %s", in_mail)
             if self._handleRequests(in_mail):
                 with self._outLock:
                     cmd = self._outCmd + ['bs=' + str(self._outMailLen)]
-                    rc, out, err = _mboxExecCmd(cmd, data=self._outgoingMail)
+                    rc, _, _ = _mboxExecCmd(cmd, data=self._outgoingMail)
                     if rc:
                         self.log.warning(
                             "SPM_MailMonitor couldn't write "
@@ -952,7 +949,7 @@ class SPM_MailMonitor:
             ]
             # self.log.debug("Running command: %s, for message id: %s",
             #               str(cmd), str(msgID))
-            rc, out, err = _mboxExecCmd(cmd, data=mailbox)
+            rc, _, _ = _mboxExecCmd(cmd, data=mailbox)
             if rc:
                 self.log.error(
                     "SPM_MailMonitor: sendReply - couldn't send "
@@ -971,7 +968,7 @@ class SPM_MailMonitor:
             self._stopped = True
             self.tp.joinAll()
             self.log.info(
-                "SPM_MailMonitor - Incoming mail monitoring thread " "stopped"
+                "SPM_MailMonitor - Incoming mail monitoring thread stopped"
             )
 
     # Events.
