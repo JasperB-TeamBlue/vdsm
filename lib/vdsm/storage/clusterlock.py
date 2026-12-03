@@ -116,7 +116,7 @@ class TemporaryFailure(Error):
 Lease = collections.namedtuple("Lease", "name, path, offset")
 
 
-class SafeLease(object):
+class SafeLease:
     log = logging.getLogger("storage.safelease")
 
     lockUtilPath = config.get('irs', 'lock_util_path')
@@ -161,9 +161,11 @@ class SafeLease(object):
             raise MultipleLeasesNotSupported("init", lease)
         lockUtil = constants.EXT_SAFELEASE
         initCommand = [lockUtil, "release", "-f", lease.path, "0"]
-        rc, out, err = misc.execCmd(initCommand, cwd=self.lockUtilPath)
+        rc, out, _ = misc.execCmd(initCommand, cwd=self.lockUtilPath)
         if rc != 0:
-            self.log.warn("could not initialise spm lease (%s): %s", rc, out)
+            self.log.warning(
+                "could not initialise spm lease (%s): %s", rc, out
+            )
             raise se.ClusterLockInitError()
 
     def setParams(
@@ -208,7 +210,7 @@ class SafeLease(object):
         ioOpTimeoutMs = self._ioOpTimeoutSec * 1000
         with self._lock:
             self.log.debug(
-                "Acquiring cluster lock for domain %s" % self._sdUUID
+                "Acquiring cluster lock for domain %s", self._sdUUID
             )
 
             lockUtil = self.getLockUtilFullPath()
@@ -259,9 +261,7 @@ class SafeLease(object):
         with self._lock:
             freeLockUtil = os.path.join(self.lockUtilPath, self.freeLockCmd)
             releaseLockCommand = [freeLockUtil, self._sdUUID]
-            self.log.info(
-                "Releasing cluster lock for domain %s" % self._sdUUID
-            )
+            self.log.info("Releasing cluster lock for domain %s", self._sdUUID)
             rc, out, err = misc.execCmd(
                 releaseLockCommand, raw=True, cwd=self.lockUtilPath
             )
@@ -269,7 +269,11 @@ class SafeLease(object):
                 # TODO: should raise
                 self.log.error(
                     "Could not release cluster lock for domain %s "
-                    "(rc=%d, out=%s, err=%s)" % (self._sdUUID, rc, out, err)
+                    "(rc=%d, out=%s, err=%s)",
+                    self._sdUUID,
+                    rc,
+                    out,
+                    err,
                 )
                 return
 
@@ -279,7 +283,7 @@ class SafeLease(object):
             )
 
 
-class SANLock(object):
+class SANLock:
 
     STATUS_NAME = {
         sanlock.HOST_UNKNOWN: HOST_STATUS_UNKNOWN,
@@ -520,7 +524,7 @@ class SANLock(object):
                     raise se.ReleaseHostIdFailure(self._sdUUID, e)
 
         self.log.info(
-            "Host id for domain %s released successfully " "(id: %s)",
+            "Host id for domain %s released successfully (id: %s)",
             self._sdUUID,
             hostId,
         )
@@ -678,7 +682,7 @@ class SANLock(object):
 
         if len(owners) > 1:
             self.log.error(
-                "Cluster lock is reported to have more than " "one owner: %s",
+                "Cluster lock is reported to have more than one owner: %s",
                 owners,
             )
             raise RuntimeError("Multiple owners for %s" % (lease,))
@@ -807,7 +811,7 @@ class SANLock(object):
         return json.loads(data)
 
 
-class LocalLock(object):
+class LocalLock:
     log = logging.getLogger("storage.locallock")
 
     LVER = 0
@@ -890,7 +894,7 @@ class LocalLock(object):
 
     def hasHostId(self, hostId):
         with self._globalLockMapSync:
-            currentHostId, lockFile = self._getLease()
+            currentHostId, _ = self._getLease()
             return currentHostId == hostId
 
     def getHostStatus(self, hostId):
@@ -951,7 +955,7 @@ class LocalLock(object):
                 self._globalLockMap[self._sdUUID] = (hostId, lockFile)
 
         self.log.debug(
-            "Local lock for domain %s successfully acquired " "(id: %s)",
+            "Local lock for domain %s successfully acquired (id: %s)",
             self._sdUUID,
             hostId,
         )

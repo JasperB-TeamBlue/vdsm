@@ -16,7 +16,7 @@ from yajsonrpc import (
 )
 
 
-class _JsonRpcClientRequestContext(object):
+class _JsonRpcClientRequestContext:
     def __init__(self, requests, callback):
         self.callback = callback
         self._requests = requests
@@ -47,7 +47,7 @@ class _JsonRpcClientRequestContext(object):
         return "[" + ", ".join(r.encode() for r in self._requests) + "]"
 
 
-class JsonRpcClient(object):
+class JsonRpcClient:
     def __init__(self, transport):
         self.log = logging.getLogger("jsonrpc.JsonRpcClient")
         transport.set_message_handler(self._handleMessage)
@@ -56,7 +56,9 @@ class JsonRpcClient(object):
         self._lock = Lock()
         self._event_queues = {}
 
-    def callMethod(self, methodName, params=[], rid=None):
+    def callMethod(self, methodName, params=None, rid=None):
+        if params is None:
+            params = []
         responses = self.call(JsonRpcRequest(methodName, params, rid))
         if responses is None:
             raise exception.JsonRpcNoResponseError(method=methodName)
@@ -87,7 +89,7 @@ class JsonRpcClient(object):
                 except KeyError:
                     pass
                 else:
-                    raise ValueError("Request id already in use %s", rid)
+                    raise ValueError("Request id already in use %s" % rid)
 
                 self._runningRequests[rid] = ctx
 
@@ -254,7 +256,7 @@ class JsonRpcClient(object):
     stop = close
 
 
-class JsonRpcCall(object):
+class JsonRpcCall:
     def __init__(self):
         self._ev = Event()
         self.responses = None

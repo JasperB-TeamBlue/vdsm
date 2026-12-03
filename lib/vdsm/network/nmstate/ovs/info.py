@@ -47,7 +47,7 @@ SHARED_NETWORK_ATTRIBUTES = (
 )
 
 
-class OvsInfo(object):
+class OvsInfo:
     def __init__(self, running_networks, current_state):
         self._running_networks = running_networks
         self._current_ifaces_state = current_state.interfaces_state
@@ -129,7 +129,7 @@ class OvsInfo(object):
         )
 
 
-class OvsNetInfo(object):
+class OvsNetInfo:
     def __init__(
         self, ovs_info, base_netinfo, running_networks, current_state
     ):
@@ -140,7 +140,7 @@ class OvsNetInfo(object):
         self._current_routes_state = current_state.routes_state
 
     def create_netinfo(self):
-        for sb, bridge in self._ovs_info.bridge_by_sb.items():
+        for sb, _ in self._ovs_info.bridge_by_sb.items():
             for nb in self._ovs_info.nb_by_sb[sb]:
                 net = self._create_network_info(nb, sb)
 
@@ -222,21 +222,23 @@ class OvsNetInfo(object):
 
     def _fake_bridgeless(self, net):
         iface = net[NetInfoIfaceSchema.IFACE]
-        type = next(
+        iface_type = next(
             (
-                type
-                for type in (
+                type_name
+                for type_name in (
                     NetInfoSchema.VLANS,
                     NetInfoSchema.BONDS,
                     NetInfoSchema.NICS,
                 )
-                if iface in self._base_netinfo[type]
+                if iface in self._base_netinfo[type_name]
             ),
             None,
         )
 
-        if type:
-            self._base_netinfo[type][iface].update(_shared_net_attrs(net))
+        if iface_type:
+            self._base_netinfo[iface_type][iface].update(
+                _shared_net_attrs(net)
+            )
 
     @staticmethod
     def _fake_vlan(net, sb):

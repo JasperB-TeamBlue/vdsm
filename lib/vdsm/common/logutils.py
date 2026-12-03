@@ -29,8 +29,10 @@ def funcName(func):
     return func.__name__
 
 
-def call2str(func, args, kwargs, printers={}):
+def call2str(func, args, kwargs, printers=None):
     kwargs = kwargs.copy()
+    if printers is None:
+        printers = {}
     varnames = func.__code__.co_varnames[: func.__code__.co_argcount]
     if ismethod(func):
         args = [func.__self__] + list(args)
@@ -112,7 +114,7 @@ class SimpleLogAdapter(logging.LoggerAdapter):
 
             "(task='xxxyyy', res='foo.bar.baz') Message"
         """
-        self.logger = logger
+        super().__init__(logger)
         items = ", ".join("%s='%s'" % (k, v) for k, v in context.items())
         self.prefix = "(%s) " % items
 
@@ -384,7 +386,7 @@ class ThreadedHandler(logging.handlers.MemoryHandler):
             record = None
 
 
-class _Dropper(object):
+class _Dropper:
 
     def handle(self, record):
         pass
@@ -393,7 +395,7 @@ class _Dropper(object):
 _DROPPER = _Dropper()
 
 
-class Suppressed(object):
+class Suppressed:
 
     def __init__(self, value):
         self._value = value

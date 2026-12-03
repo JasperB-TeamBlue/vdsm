@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# pragma pylint: disable=exception-message-attribute
-# TODO: Rename `message' attribute and remove the pragma above.
+# TODO: Rename `message' attribute
 
 
 class VdsmException(Exception):
@@ -445,7 +444,7 @@ class ExternalDataFailed(ContextException):
             kwargs['exception_class'] = exception.__class__
             if exception.args:
                 kwargs['exception_arg_1'] = exception.args[0]
-        super(ExternalDataFailed, self).__init__(reason=reason, **kwargs)
+        super().__init__(reason=reason, **kwargs)
 
 
 class ResetFailed(ContextException):

@@ -24,7 +24,7 @@ class JsonRpcInvalidRequestError(JsonRpcErrorBase):
 
 class JsonRpcMethodNotFoundError(JsonRpcErrorBase):
     code = -32601
-    msg = "The method does not exist or is not " "available"
+    msg = "The method does not exist or is not available"
 
 
 class JsonRpcInvalidParamsError(JsonRpcErrorBase):
@@ -57,6 +57,7 @@ class JsonRpcServerError(JsonRpcErrorBase):
     """
 
     def __init__(self, code, message):
+        super().__init__()
         self.code = code
         self.msg = message
 

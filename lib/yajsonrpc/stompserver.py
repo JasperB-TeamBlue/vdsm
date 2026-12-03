@@ -31,7 +31,7 @@ def parseHeartBeatHeader(v):
     return (x, y)
 
 
-class StompAdapterImpl(object):
+class StompAdapterImpl:
     log = logging.getLogger("Broker.StompAdapter")
 
     """
@@ -260,7 +260,7 @@ class StompAdapterImpl(object):
         try:
             self._commands[frame.command](dispatcher, frame)
         except KeyError:
-            self.log.warn("Unknown command %s", frame)
+            self.log.warning("Unknown command %s", frame)
             dispatcher.handle_error()
 
     def find_subscribers(self, destination):
@@ -277,7 +277,7 @@ class StompAdapterImpl(object):
         return subscriptions
 
 
-class StompServer(object):
+class StompServer:
     log = logging.getLogger("yajsonrpc.StompServer")
 
     def __init__(self, reactor, subscriptions):
@@ -292,11 +292,10 @@ class StompServer(object):
         )
         return stomp.StompConnection(self, adapter, sock, self._reactor)
 
-    """
-    Sends message to all subscribes that subscribed to destination.
-    """
-
     def send(self, message, destination=stomp.SUBSCRIPTION_ID_RESPONSE):
+        """
+        Sends message to all subscribes that subscribed to destination.
+        """
         resp = json.loads(message)
         if not isinstance(resp, dict):
             raise ValueError(
@@ -315,7 +314,7 @@ class StompServer(object):
         try:
             connections = self._sub_map[destination]
         except KeyError:
-            self.log.warn(
+            self.log.warning(
                 "Attempt to reply to unknown destination %s", destination
             )
             return
@@ -343,7 +342,7 @@ def StompListener(reactor, server, acceptHandler, connected_socket):
 # FIXME: We should go about making a listener wrapper like the client wrapper
 #        This is not as high priority as users don't interact with listeners
 #        as much
-class StompListenerImpl(object):
+class StompListenerImpl:
     log = logging.getLogger("jsonrpc.StompListener")
 
     def __init__(self, server, acceptHandler, connected_socket):
@@ -361,7 +360,7 @@ class StompListenerImpl(object):
         return False
 
 
-class StompReactor(object):
+class StompReactor:
     def __init__(self, subs):
         self._reactor = Reactor()
         self._server = StompServer(self._reactor, subs)
@@ -407,7 +406,7 @@ class StompDetector:
         self.log.debug("Stomp detected from %s", socket_address)
 
 
-class ServerRpcContextAdapter(object):
+class ServerRpcContextAdapter:
     """
     Adapter is responsible for passing received messages from the broker
     to instance of a JsonRpcServer and adds 'reply_to' header to a frame

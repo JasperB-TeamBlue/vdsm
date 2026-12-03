@@ -115,7 +115,7 @@ CHECKPOINT_1 = FakeCheckpoint(CHECKPOINT_1_XML, CHECKPOINT_1_ID)
 CHECKPOINT_2 = FakeCheckpoint(CHECKPOINT_2_XML, CHECKPOINT_2_ID)
 
 
-class FakeDrive(object):
+class FakeDrive:
 
     def __init__(
         self,
@@ -176,13 +176,13 @@ class FakeHSM(hsm.HSM):
         return True
 
 
-class FakeClientIF(object):
+class FakeClientIF:
 
     def __init__(self):
         self.irs = Dispatcher(FakeHSM())
 
 
-class FakeVm(object):
+class FakeVm:
 
     def __init__(self, drives=FAKE_DRIVES):
         self.drives = drives
@@ -1288,5 +1288,7 @@ def scratch_disk_path(vm, backup_id, drive_name):
 
 def create_scratch_disk(tmpdir, name):
     path = str(tmpdir.join(name))
-    qemuimg.create(path, size=GiB, format="qcow2", qcow2Compat='1.1').run()
+    qemuimg.create(
+        path, size=GiB, disk_format="qcow2", qcow2Compat='1.1'
+    ).run()
     return path

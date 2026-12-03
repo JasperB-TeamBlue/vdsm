@@ -18,7 +18,7 @@ from .schema import RouteRule
 from .schema import Vlan
 
 
-class NetworkingState(object):
+class NetworkingState:
     def __init__(
         self,
         net_ifstate=None,
@@ -175,7 +175,7 @@ class NetworkingState(object):
             slave_state[Interface.MTU] = max(bond_mtu, slave_mtu)
 
 
-class CurrentState(object):
+class CurrentState:
     def __init__(self, state):
         self._interfaces_state = self._get_interfaces_state(state)
         self._dns_state = self._get_dns_state(state)
@@ -198,20 +198,20 @@ class CurrentState(object):
     def rules_state(self):
         return self._rules_state
 
-    def filtered_interfaces(self, filter=None):
+    def filtered_interfaces(self, filter_list=None):
         """
         Get filtered interfaces specified by filter.
 
         If the filter is None or empty list the return value contains all
         available interfaces.
 
-        :param filter: List of interface names to filter
-        :type filter: list
+        :param filter_list: List of interface names to filter
+        :type filter_list: list
         :returns: Dict in format {IFNAME: IFSTATE}
         :rtype: dict
         """
-        filter_set = set(filter) if filter else set()
-        if filter:
+        filter_set = set(filter_list) if filter_list else set()
+        if filter_list:
             return {
                 ifname: ifstate
                 for ifname, ifstate in self._interfaces_state.items()

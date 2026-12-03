@@ -54,8 +54,8 @@ class TaskManager:
 
         return task.id
 
-    def scheduleJob(self, type, store, task, jobName, func, *args):
-        task.setTag(type)
+    def scheduleJob(self, tag, store, task, jobName, func, *args):
+        task.setTag(tag)
         if store is not None:
             task.setPersistence(store, cleanPolicy=TaskCleanType.manual)
         task.setManager(self)
@@ -94,7 +94,7 @@ class TaskManager:
                         subRes[taskID] = task.deprecated_getStatus()
                     except se.UnknownTask:
                         # Return statuses for existing tasks only.
-                        self.log.warn(
+                        self.log.warning(
                             "Unknown task %s. "
                             "Maybe task was already cleared.",
                             taskID,
@@ -114,8 +114,8 @@ class TaskManager:
                     subRes[taskID] = task.getDetails()
                 except se.UnknownTask:
                     # Return info for existing tasks only.
-                    self.log.warn(
-                        "Unknown task %s. Maybe task was already " "cleared.",
+                    self.log.warning(
+                        "Unknown task %s. Maybe task was already cleared.",
                         taskID,
                     )
         self.log.debug("Return: %s", subRes)
@@ -183,7 +183,7 @@ class TaskManager:
                         subRes[taskID] = task.getInfo()
                     except se.UnknownTask:
                         # Return info for existing tasks only.
-                        self.log.warn(
+                        self.log.warning(
                             "Unknown task %s. "
                             "Maybe task was already cleared.",
                             taskID,

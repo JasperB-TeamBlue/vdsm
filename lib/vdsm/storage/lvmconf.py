@@ -75,7 +75,7 @@ class UnexpectedLvmConfigOutput(Exception):
         return "%s: %s" % (self.msg, repr(self.value))
 
 
-class LVMConfig(object):
+class LVMConfig:
 
     def __init__(self, path="/etc/lvm/lvm.conf"):
         self.path = path
@@ -115,7 +115,7 @@ class LVMConfig(object):
             if t is None:
                 raise
             # Caller has failed, do not hide the original error.
-            log.exception("Error closing %s: %s" % (self, e))
+            log.exception("Error closing %s: %s", self, e)
 
     # Accessing list of strings
 

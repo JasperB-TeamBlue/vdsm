@@ -20,7 +20,7 @@ GUESTFS_DEVICE_NAME = 'org.libguestfs.channel.0'
 QEMU_GA_DEVICE_NAME = 'org.qemu.guest_agent.0'
 
 
-class Listener(object):
+class Listener:
     """
     An events driven listener which handle messages from virtual machines.
     """
@@ -94,7 +94,7 @@ class Listener(object):
             fileno = obj['create_cb']()
         except:
             self.log.exception(
-                "An error occurred in the create callback " "fileno: %d.",
+                "An error occurred in the create callback fileno: %d.",
                 fileno,
             )
         else:
@@ -183,12 +183,11 @@ class Listener(object):
         events = uninterruptible_poll(self._epoll.poll, 1)
         for fileno, event in events:
             self._handle_event(fileno, event)
-        else:
-            self._update_channels()
-            if (self._timeout is not None) and (self._timeout > 0):
-                self._handle_timeouts()
-            with self._update_lock:
-                self._handle_unconnected()
+        self._update_channels()
+        if (self._timeout is not None) and (self._timeout > 0):
+            self._handle_timeouts()
+        with self._update_lock:
+            self._handle_unconnected()
 
     def run(self):
         """The listener thread's function."""
@@ -199,7 +198,7 @@ class Listener(object):
                 self._wait_for_events()
         except:
             self.log.exception(
-                "Unhandled exception caught in vm channels " "listener thread"
+                "Unhandled exception caught in vm channels listener thread"
             )
         finally:
             self.log.debug("VM channels listener thread has ended.")

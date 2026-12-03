@@ -105,7 +105,7 @@ def dump(lines):
     return md
 
 
-class VolumeMetadata(object):
+class VolumeMetadata:
 
     log = logging.getLogger('storage.volumemetadata')
 
@@ -211,11 +211,11 @@ class VolumeMetadata(object):
         self._sequence = self._validate_integer("sequence", value)
 
     @classmethod
-    def _validate_integer(cls, property, value):
+    def _validate_integer(cls, prop, value):
         if not isinstance(value, int):
             raise AssertionError(
                 "Invalid value for metadata property {!r}: {!r}".format(
-                    property, value
+                    prop, value
                 )
             )
         return value

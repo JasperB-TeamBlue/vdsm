@@ -88,7 +88,7 @@ def getDomUuidFromMetafilePath(metafile):
     return metaList[-3]
 
 
-class FileMetadataRW(object):
+class FileMetadataRW:
     """
     FileSDMetadata implements metadata extractor/committer over a simple file
     """
@@ -288,7 +288,7 @@ class FileStorageDomainManifest(sd.StorageDomainManifest):
         images = collections.defaultdict(list)
         for metaPath in volMetaPaths:
             head, tail = os.path.split(metaPath)
-            volUUID, volExt = os.path.splitext(tail)
+            volUUID, _ = os.path.splitext(tail)
             imgUUID = os.path.basename(head)
             images[imgUUID].append(volUUID)
 
@@ -570,7 +570,7 @@ class FileStorageDomain(sd.StorageDomain):
 
     def zeroImage(self, sdUUID, imgUUID, volsImgs, discard):
         self.log.warning(
-            "image %s on a fileSD %s won't be zeroed." % (imgUUID, sdUUID)
+            "image %s on a fileSD %s won't be zeroed.", imgUUID, sdUUID
         )
         if discard:
             raise se.DiscardIsNotSupported(sdUUID, "file storage domain")
@@ -736,7 +736,6 @@ class FileStorageDomain(sd.StorageDomain):
         """
         Unmount the master metadata file system. Should be called only by SPM.
         """
-        pass
 
     def selftest(self):
         """
@@ -1063,7 +1062,7 @@ def scanDomains(pattern="*"):
                     return (sdUUID, os.path.dirname(metaFile))
 
         except Exception:
-            log.warn(
+            log.warning(
                 "Could not collect metadata file for domain path %s",
                 mountPoint,
                 exc_info=True,

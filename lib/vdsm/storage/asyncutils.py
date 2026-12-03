@@ -10,7 +10,7 @@ import logging
 log = logging.getLogger("storage.asyncutils")
 
 
-class LoopingCall(object):
+class LoopingCall:
     """
     A simplified version of `twisted.internet.task.LoopingCall`.
 
@@ -140,7 +140,7 @@ class LoopingCall(object):
             missed = (now - self._deadline) // self._interval + 1
             self._deadline += missed * self._interval
             log.warning(
-                "Call %s missed %d deadlines, scheduling next call " "at %.2f",
+                "Call %s missed %d deadlines, scheduling next call at %.2f",
                 self._callback,
                 missed,
                 self._deadline,

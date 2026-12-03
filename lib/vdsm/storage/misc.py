@@ -94,7 +94,7 @@ def readblock(name, offset, size):
 
 
 def validateDDBytes(ddstderr, size):
-    log.debug("err: %s, size: %s" % (ddstderr, size))
+    log.debug("err: %s, size: %s", ddstderr, size)
     try:
         size = int(size)
     except (ValueError,):
@@ -234,7 +234,7 @@ def parseHumanReadableSize(size):
     return 0
 
 
-class DynamicBarrier(object):
+class DynamicBarrier:
     def __init__(self):
         self._cond = threading.Condition()
         self._busy = False
@@ -283,13 +283,13 @@ class DynamicBarrier(object):
         with self._cond:
             if not self._busy:
                 raise AssertionError(
-                    "Attempt to exit a barrier without " "entering"
+                    "Attempt to exit a barrier without entering"
                 )
             self._busy = False
             self._cond.notifyAll()
 
 
-class SamplingMethod(object):
+class SamplingMethod:
     """
     This class is meant to be used as a decorator. Concurrent calls to the
     decorated function will be evaluated only once, and will share the same
@@ -362,7 +362,7 @@ def getfds():
     return [int(fd) for fd in os.listdir("/proc/self/fd")]
 
 
-class Event(object):
+class Event:
 
     _count = itertools.count()
 
@@ -521,7 +521,6 @@ def walk(top, topdown=True, onerror=None, followlinks=False, skip=()):
     for name in dirs:
         path = os.path.join(top, name)
         if followlinks or not os.path.islink(path):
-            for x in walk(path, topdown, onerror, followlinks, skip):
-                yield x
+            yield from walk(path, topdown, onerror, followlinks, skip)
     if not topdown:
         yield top, dirs, nondirs

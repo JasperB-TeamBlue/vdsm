@@ -231,7 +231,7 @@ def resize_devices():
     with utils.stopwatch(
         "Resizing multipath devices", level=logging.INFO, log=log
     ):
-        for dmId, guid in getMPDevsIter():
+        for _, guid in getMPDevsIter():
             try:
                 _resize_if_needed(guid)
             except Exception:
@@ -245,7 +245,7 @@ def _resize_if_needed(guid):
     ]
 
     if len(slaves) == 0:
-        log.warning("Map %r has no slaves" % guid)
+        log.warning("Map %r has no slaves", guid)
         return False
 
     if len(set(size for slave, size in slaves)) != 1:
@@ -315,7 +315,7 @@ def getDeviceBlockSizes(dev):
 
 def getDeviceSize(dev):
     devName = os.path.basename(dev)
-    bs, phyBs = getDeviceBlockSizes(devName)
+    bs, _ = getDeviceBlockSizes(devName)
     size = bs * read_int(os.path.join(SYS_BLOCK, devName, "size"))
     return size
 
@@ -381,7 +381,7 @@ def getFwRev(physDev):
 def getHBTL(physdev):
     hbtl = os.listdir(SYS_BLOCK + "/%s/device/scsi_disk/" % physdev)
     if len(hbtl) > 1:
-        log.warn("Found more the 1 HBTL, this shouldn't happen")
+        log.warning("Found more the 1 HBTL, this shouldn't happen")
 
     return HBTL(*hbtl[0].split(":"))
 
@@ -420,14 +420,14 @@ def pathListIter(filterGuids=()):
 
         for slave in devicemapper.getSlaves(dmId):
             if not devicemapper.isBlockDevice(slave):
-                log.warning("No such physdev '%s' is ignored" % slave)
+                log.warning("No such physdev '%s' is ignored", slave)
                 continue
 
             if not devInfo["vendor"]:
                 try:
                     devInfo["vendor"] = getVendor(slave)
                 except Exception:
-                    log.warn(
+                    log.warning(
                         "Problem getting vendor from device `%s`",
                         slave,
                         exc_info=True,
@@ -437,7 +437,7 @@ def pathListIter(filterGuids=()):
                 try:
                     devInfo["product"] = getModel(slave)
                 except Exception:
-                    log.warn(
+                    log.warning(
                         "Problem getting model name from device `%s`",
                         slave,
                         exc_info=True,
@@ -447,7 +447,7 @@ def pathListIter(filterGuids=()):
                 try:
                     devInfo["fwrev"] = getFwRev(slave)
                 except Exception:
-                    log.warn(
+                    log.warning(
                         "Problem getting fwrev from device `%s`",
                         slave,
                         exc_info=True,
@@ -462,7 +462,7 @@ def pathListIter(filterGuids=()):
                     devInfo["logicalblocksize"] = str(logBlkSize)
                     devInfo["physicalblocksize"] = str(phyBlkSize)
                 except Exception:
-                    log.warn(
+                    log.warning(
                         "Problem getting blocksize from device `%s`",
                         slave,
                         exc_info=True,
@@ -476,11 +476,11 @@ def pathListIter(filterGuids=()):
                 hbtl = getHBTL(slave)
             except OSError as e:
                 if e.errno == errno.ENOENT:
-                    log.warn("Device has no hbtl: %s", slave)
+                    log.warning("Device has no hbtl: %s", slave)
                     pathInfo["lun"] = 0
                 else:
                     log.error(
-                        "Error: %s while trying to get hbtl of device: " "%s",
+                        "Error: %s while trying to get hbtl of device: %s",
                         e,
                         slave,
                     )
@@ -548,7 +548,7 @@ def getMPDevsIter():
 
     Return the list of device identifiers w/o "/dev/mapper" prefix
     """
-    db = managedvolumedb.open()
+    db = managedvolumedb.open_db()
     with closing(db):
         for dmInfoDir in glob(SYS_BLOCK + "/dm-*/dm/"):
             uuidFile = os.path.join(dmInfoDir, "uuid")

@@ -13,7 +13,6 @@ def start(address, port=8125):
 
 
 def stop():
-    global _client
     if _client is not None:
         _client.close()
 
@@ -23,7 +22,7 @@ def send(report):
         _client.gauge(name, value)
 
 
-class _StatsClient(object):
+class _StatsClient:
     """
     Simple client that sends udp messages to stastd port in metrics format
     standard (based on http://metrics20.org/spec).

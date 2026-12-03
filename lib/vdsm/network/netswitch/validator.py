@@ -11,7 +11,7 @@ MAX_NAME_LEN = 15
 ILLEGAL_CHARS = frozenset(':. \t')
 
 
-class Validator(object):
+class Validator:
     def __init__(self, nets, bonds, net_info):
         self._nets = nets
         self._bonds = bonds
@@ -109,7 +109,7 @@ class Validator(object):
         return desired_config
 
 
-class _NetValidator(object):
+class _NetValidator:
     def __init__(self, name, attrs, desired_config, net_info, running_config):
         self._name = name
         self._attrs = attrs
@@ -167,7 +167,7 @@ class _NetValidator(object):
             )
 
 
-class _BondValidator(object):
+class _BondValidator:
     def __init__(self, name, attrs, desired_config, net_info):
         self._name = name
         self._desired_config = desired_config
@@ -234,11 +234,11 @@ def validate_bridge_name(bridge_name):
         )
 
 
-def _validate_vlan_id(id):
+def _validate_vlan_id(new_id):
     MAX_ID = 4094
 
     try:
-        vlan_id = int(id)
+        vlan_id = int(new_id)
     except ValueError:
         raise ne.ConfigNetworkError(
             ne.ERR_BAD_VLAN,
@@ -248,7 +248,7 @@ def _validate_vlan_id(id):
     if not 0 <= vlan_id <= MAX_ID:
         raise ne.ConfigNetworkError(
             ne.ERR_BAD_VLAN,
-            'VLAN id out of range: %r, must be 0..%s' % (id, MAX_ID),
+            'VLAN id out of range: %r, must be 0..%s' % (new_id, MAX_ID),
         )
 
 

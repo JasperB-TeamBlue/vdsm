@@ -23,7 +23,7 @@ _REPLY_CAP_MIN_VERSION = 3
 
 _MESSAGE_API_VERSION_LOOKUP = {'set-number-of-cpus': 1, 'lifecycle-event': 3}
 
-_REPLACEMENT_CHAR = u'\ufffd'
+_REPLACEMENT_CHAR = '\ufffd'
 
 # The set of characters allowed in XML documents is described in
 # http://www.w3.org/TR/xml11/#charsets
@@ -46,16 +46,16 @@ _REPLACEMENT_CHAR = u'\ufffd'
 # so we don't need to filter anything above this value.
 
 _FILTERED_CHARS = (
-    u"\u0000-\u0008"
-    u"\u000b-\u000c"
-    u"\u000e-\u001f"
-    u"\u007f-\u0084"
-    u"\u0086-\u009f"
-    u"\ud800-\udfff"
-    u"\ufffe-\uffff"
+    "\u0000-\u0008"
+    "\u000b-\u000c"
+    "\u000e-\u001f"
+    "\u007f-\u0084"
+    "\u0086-\u009f"
+    "\ud800-\udfff"
+    "\ufffe-\uffff"
 )
 
-_filter_chars_re = re.compile(u'[%s]' % _FILTERED_CHARS)
+_filter_chars_re = re.compile('[%s]' % _FILTERED_CHARS)
 _apps_duplicates_re = re.compile(
     r'(\bqemu[ -](guest[ -]agent|ga)\b)' + r'|' + r'(\bkernel-)', re.IGNORECASE
 )
@@ -105,7 +105,7 @@ class GuestAgentUnsupportedMessage(Exception):
         Exception.__init__(self, message)
 
 
-class GuestAgentEvents(object):
+class GuestAgentEvents:
     def __init__(self, agent):
         self._agent = weakref.ref(agent)
 
@@ -135,7 +135,7 @@ class GuestAgentEvents(object):
         self._send('after_migration')
 
 
-class GuestAgent(object):
+class GuestAgent:
     MAX_MESSAGE_SIZE = 1 * MiB  # for now
 
     def __init__(
@@ -149,7 +149,7 @@ class GuestAgent(object):
         username='Unknown',
         ips='',
         guestFQDN='',
-        netIfaces=[],
+        netIfaces=None,
     ):
         self.effectiveApiVersion = min(
             api_version or _IMPLICIT_API_VERSION_ZERO,
@@ -172,12 +172,14 @@ class GuestAgent(object):
             'session': 'Unknown',
             'appsList': (),
             'disksUsage': [],
-            'netIfaces': netIfaces,
+            'netIfaces': netIfaces if netIfaces is not None else [],
             'memoryStats': {},
         }
         self._agentTimestamp = 0
         self._channelListener = channelListener
         self._messageState = MessageState.NORMAL
+        self._buffer = []
+        self._bufferSize = 0
         self.events = GuestAgentEvents(self)
         self._completion_lock = threading.Lock()
         self._completion_events = {}
@@ -319,13 +321,15 @@ class GuestAgent(object):
             self.log.debug("Connection attempt failed: %s", err)
         return ret
 
-    def _forward(self, cmd, args={}):
+    def _forward(self, cmd, args=None):
         ver = _MESSAGE_API_VERSION_LOOKUP.get(cmd, _IMPLICIT_API_VERSION_ZERO)
         if ver > self.effectiveApiVersion:
             raise GuestAgentUnsupportedMessage(
                 cmd, ver, self.effectiveApiVersion
             )
         self._first_connect.wait(self._channelListener.timeout())
+        if args is None:
+            args = {}
         args['__name__'] = cmd
         # TODO: encoding is required only on Python 3. Replace with wrapper
         # hiding this difference.
@@ -612,7 +616,7 @@ class GuestAgent(object):
             if self._messageState is MessageState.TOO_BIG:
                 self._messageState = MessageState.NORMAL
                 self.log.warning(
-                    "Not processing current message because it " "was too big"
+                    "Not processing current message because it was too big"
                 )
             else:
                 self._processMessage(line)

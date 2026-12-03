@@ -96,7 +96,7 @@ class State(enum.IntEnum):
     "state",
     "migrateSetMaxDowntime",
 )
-class DomainAdapter(object):
+class DomainAdapter:
     """
     VM wrapper class that exposes only
     libvirt migration related operations.
@@ -106,7 +106,7 @@ class DomainAdapter(object):
         self._vm = vm
 
 
-class SourceThread(object):
+class SourceThread:
     """
     A thread that takes care of migration on the source vdsm.
     """
@@ -513,7 +513,7 @@ class SourceThread(object):
                         if self._migrationCanceledEvt.is_set():
                             self._raiseAbortError()
                         self.log.debug(
-                            "migration semaphore acquired " "after %d seconds",
+                            "migration semaphore acquired after %d seconds",
                             time.time() - startTime,
                         )
                         self._startUnderlyingMigration(
@@ -628,7 +628,7 @@ class SourceThread(object):
                 )
 
             self._vm.log.info(
-                'starting migration to %s ' 'with miguri %s', duri, muri
+                'starting migration to %s with miguri %s', duri, muri
             )
             self._monitorThread = MonitorThread(
                 self._vm, startTime, self._convergence_schedule
@@ -882,13 +882,13 @@ def exponential_downtime(downtime, steps):
         yield downtime
 
 
-class MonitorThread(object):
+class MonitorThread:
     _MIGRATION_MONITOR_INTERVAL = config.getint(
         'vars', 'migration_monitor_interval'
     )  # seconds
 
     def __init__(self, vm, startTime, conv_schedule):
-        super(MonitorThread, self).__init__()
+        super().__init__()
         self._stop = threading.Event()
         self._vm = vm
         self._dom = DomainAdapter(self._vm)
@@ -1145,8 +1145,6 @@ def ongoing(stats):
 def __guess_defaults():
     global ADDRESS, PORT
     try:
-        from vdsm.config import config
-
         PORT = config.getint('addresses', 'management_port')
         ADDRESS = config.get('addresses', 'management_ip')
         if ADDRESS == '::':

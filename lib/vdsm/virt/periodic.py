@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+"""
+Code to perform periodic maintenance and bookkeeping of the VMs.
+"""
+
 import libvirt
 import logging
 import threading
@@ -19,10 +23,6 @@ from vdsm.virt import virdomain
 from vdsm.virt import vmstatus
 from vdsm.virt.externaldata import ExternalDataKind
 from vdsm.virt.utils import vm_kill_paused_timeout
-
-"""
-Code to perform periodic maintenance and bookkeeping of the VMs.
-"""
 
 # Just a made up number. Maybe should be equal to number of cores?
 # TODO: make them tunable through private, unsupported configuration items
@@ -110,7 +110,7 @@ def dispatch(callable, timeout=None, discard=True):
     _executor.dispatch(callable, timeout=timeout, discard=discard)
 
 
-class Operation(object):
+class Operation:
     """
     Operation runs a callable with a given period until
     someone stops it.
@@ -234,7 +234,7 @@ class Operation(object):
         return '<Operation action=%s at 0x%x>' % (self._func, id(self))
 
 
-class VmDispatcher(object):
+class VmDispatcher:
     """
     Adapter class. Dispatch an Operation to all VMs, to improve
     isolation among them.
@@ -295,7 +295,7 @@ class VmDispatcher(object):
         return '<VmDispatcher operation=%s at 0x%x>' % (self._create, id(self))
 
 
-class _RunnableOnVm(object):
+class _RunnableOnVm:
     def __init__(self, vm):
         self._vm = vm
 
@@ -349,7 +349,7 @@ class UpdateVolumes(_RunnableOnVm):
     @property
     def required(self):
         return (
-            super(UpdateVolumes, self).required
+            super().required
             and
             # Avoid queries from storage during recovery process
             self._vm.volume_monitor.enabled()
@@ -372,7 +372,7 @@ class BlockjobMonitor(_RunnableOnVm):
         # though they will do nothing but a few checks and exit
         # early, as they do if a VM doesn't have Block Jobs to
         # monitor (most often true).
-        return super(BlockjobMonitor, self).required and self._vm.hasVmJobs
+        return super().required and self._vm.hasVmJobs
 
     def _execute(self):
         self._vm.updateVmJobs()
@@ -382,10 +382,7 @@ class VolumeWatermarkMonitor(_RunnableOnVm):
 
     @property
     def required(self):
-        return (
-            super(VolumeWatermarkMonitor, self).required
-            and self._vm.volume_monitor.monitoring_needed()
-        )
+        return super().required and self._vm.volume_monitor.monitoring_needed()
 
     def _execute(self):
         self._vm.volume_monitor.monitor_volumes()

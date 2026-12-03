@@ -53,7 +53,7 @@ except ImportError:
     _glusterEnabled = False
 
 
-class clientIF(object):
+class clientIF:
     """
     The client interface of vdsm.
 
@@ -135,7 +135,7 @@ class clientIF(object):
             self._connectToBroker()
         except:
             self.log.error(
-                'failed to init clientIF, ' 'shutting down storage dispatcher'
+                'failed to init clientIF, shutting down storage dispatcher'
             )
             if self.irs:
                 self.irs.prepareForShutdown()
@@ -709,7 +709,7 @@ class clientIF(object):
                 (utcoffset,) = args[:-1]
                 v.onRTCUpdate(utcoffset)
             elif eventid == libvirt.VIR_DOMAIN_EVENT_ID_IO_ERROR_REASON:
-                srcPath, devAlias, action, reason = args[:-1]
+                _, devAlias, action, reason = args[:-1]
                 v.onIOError(devAlias, reason, action)
             elif eventid == libvirt.VIR_DOMAIN_EVENT_ID_GRAPHICS:
                 phase, localAddr, remoteAddr, authScheme, subject = args[:-1]
@@ -792,7 +792,7 @@ class clientIF(object):
                 # Do not prepare volumes when system goes down
                 if self._enabled:
                     self.log.info(
-                        'recovery [%d/%d]: preparing paths for' ' domain %s',
+                        'recovery [%d/%d]: preparing paths for domain %s',
                         idx + 1,
                         num_vm_objects,
                         vm_obj.id,

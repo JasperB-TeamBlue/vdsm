@@ -9,7 +9,7 @@ import queue
 from vdsm.common import exception as vdsmexception
 
 from vdsm.common.logutils import Suppressed, traceback
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.common.time import monotonic_time, event_time
 from vdsm.common.password import protect_passwords, unprotect_passwords
 
@@ -26,7 +26,7 @@ _STATE_ONESHOT = 4
 _SLOW_CALL_THRESHOLD = 1.0
 
 
-class JsonRpcRequest(object):
+class JsonRpcRequest:
     def __init__(self, method, params=(), reqId=None):
         self.method = method
         self.params = params
@@ -84,7 +84,7 @@ class JsonRpcRequest(object):
         return self.id is None
 
 
-class JsonRpcResponse(object):
+class JsonRpcResponse:
     def __init__(self, result=None, error=None, reqId=None):
         self.result = unprotect_passwords(result)
         self.error = error
@@ -135,7 +135,7 @@ class JsonRpcResponse(object):
         return JsonRpcResponse(result, error, reqId)
 
 
-class Notification(object):
+class Notification:
     """
     Represents jsonrpc notification message. It builds proper jsonrpc
     notification and pass it a callback which is responsible for
@@ -171,7 +171,7 @@ class Notification(object):
         body['notify_time'] = event_time()
 
 
-class _JsonRpcServeRequestContext(object):
+class _JsonRpcServeRequestContext:
     def __init__(self, client, server_address, context):
         self._requests = []
         self._client = client
@@ -237,7 +237,7 @@ class _JsonRpcServeRequestContext(object):
         self.sendReply()
 
 
-class JsonRpcTask(object):
+class JsonRpcTask:
 
     def __init__(self, handler, ctx, req):
         self._handler = handler
@@ -251,7 +251,7 @@ class JsonRpcTask(object):
         return '<JsonRpcTask %s at 0x%x>' % (self._req, id(self))
 
 
-class JsonRpcServer(object):
+class JsonRpcServer:
     log = logging.getLogger("jsonrpc.JsonRpcServer")
 
     """
@@ -272,13 +272,12 @@ class JsonRpcServer(object):
     def queueRequest(self, req):
         self._workQueue.put_nowait(req)
 
-    """
-    Aggregates number of requests received by vdsm. Each request from
-    a batch is added separately. After time defined by timeout we log
-    number of requests.
-    """
-
     def _attempt_log_stats(self):
+        """
+        Aggregates number of requests received by vdsm. Each request from
+        a batch is added separately. After time defined by timeout we log
+        number of requests.
+        """
         self._counter += 1
         if monotonic_time() > self._next_report:
             self.log.info(
@@ -303,7 +302,7 @@ class JsonRpcServer(object):
             )
         elif duration > _SLOW_CALL_THRESHOLD:
             self.log.info(
-                "RPC call %s took more than %.2f seconds " "to succeed: %.2f",
+                "RPC call %s took more than %.2f seconds to succeed: %.2f",
                 req.method,
                 _SLOW_CALL_THRESHOLD,
                 duration,
@@ -338,7 +337,7 @@ class JsonRpcServer(object):
 
             return JsonRpcResponse(None, e, req.id)
 
-        vars.context = ctx.context
+        thread_vars.context = ctx.context
         try:
             params = req.params
             self._bridge.register_server_address(ctx.server_address)
@@ -363,7 +362,7 @@ class JsonRpcServer(object):
                 res = res.value
             return JsonRpcResponse(res, None, req.id)
         finally:
-            vars.context = None
+            thread_vars.context = None
 
     @traceback(log=log)
     def serve_requests(self):

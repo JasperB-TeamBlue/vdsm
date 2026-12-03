@@ -45,7 +45,7 @@ def _unpack_tar_archive(path, data):
     )
 
 
-class _FileSystemData(object):
+class _FileSystemData:
     """
     Handling possibly changing data in a local file system.
 
@@ -244,7 +244,7 @@ class DirectoryData(_FileSystemData):
 
     def last_modified(self):
         timestamp = 0
-        for root, dirs, files in os.walk(self._path):
+        for root, _, files in os.walk(self._path):
             timestamp = max(timestamp, self._file_timestamp(root))
             for f in files:
                 path = os.path.join(root, f)
@@ -266,7 +266,7 @@ class DirectoryData(_FileSystemData):
         _unpack_tar_archive(self._path, data)
 
 
-class Monitor(object):
+class Monitor:
     """
     Monitoring and reporting file system data.
 

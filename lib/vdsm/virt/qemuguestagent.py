@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+"""
+Periodic scheduler that polls QEMU Guest Agent for information.
+"""
+
 from collections import defaultdict
 import copy
 import ipaddress
@@ -29,10 +33,6 @@ from libvirt import (
     VIR_DOMAIN_GUEST_INFO_FILESYSTEM,
     VIR_DOMAIN_GUEST_INFO_DISKS,
 )
-
-"""
-Periodic scheduler that polls QEMU Guest Agent for information.
-"""
 
 
 _QEMU_ACTIVE_USERS_COMMAND = 'guest-get-users'
@@ -146,7 +146,7 @@ def channel_state_to_str(state):
 
 
 @virdomain.expose("guestInfo", "interfaceAddresses", "guestVcpus")
-class QemuGuestAgentDomain(object):
+class QemuGuestAgentDomain:
     """Wrapper object exposing libvirt API."""
 
     def __init__(self, vm):
@@ -165,7 +165,7 @@ class QemuGuestAgentDomain(object):
         raise NotImplementedError("method stub")
 
 
-class QemuGuestAgentPoller(object):
+class QemuGuestAgentPoller:
 
     def __init__(self, cif, log, scheduler):
         self._cif = cif
@@ -495,8 +495,11 @@ class QemuGuestAgentPoller(object):
                     continue
                 after_hotplug = (
                     (
-                        command == VIR_DOMAIN_GUEST_INFO_FILESYSTEM
-                        or command == VIR_DOMAIN_GUEST_INFO_DISKS
+                        command
+                        in (
+                            VIR_DOMAIN_GUEST_INFO_FILESYSTEM,
+                            VIR_DOMAIN_GUEST_INFO_DISKS,
+                        )
                     )
                     and vm_obj.last_disk_hotplug() is not None
                     and (

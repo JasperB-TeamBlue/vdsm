@@ -18,7 +18,7 @@ from vdsm.storage.sdc import sdCache
 log = logging.getLogger('storage.monitor')
 
 
-class Status(object):
+class Status:
 
     def __init__(self, path_status, domain_status):
         self._path_status = path_status
@@ -96,7 +96,7 @@ class Status(object):
         return self._domain_status.version
 
 
-class PathStatus(object):
+class PathStatus:
 
     def __init__(self, readDelay=0, error=None, actual=True):
         self.readDelay = readDelay
@@ -104,7 +104,7 @@ class PathStatus(object):
         self.actual = actual
 
 
-class DomainStatus(object):
+class DomainStatus:
 
     def __init__(self, error=None, actual=True):
         self.error = error
@@ -120,7 +120,7 @@ class DomainStatus(object):
         self.version = -1
 
 
-class DomainMonitor(object):
+class DomainMonitor:
 
     def __init__(self, interval):
         self._lock = threading.Lock()
@@ -183,8 +183,8 @@ class DomainMonitor(object):
                 self._interval,
                 self.onDomainStateChange,
                 self._checker,
+                poolDomain,
             )
-            monitor.poolDomain = poolDomain
             monitor.start()
             # The domain should be added only after it successfully started.
             self._monitors[sdUUID] = monitor
@@ -274,9 +274,11 @@ class DomainMonitor(object):
                 )
 
 
-class MonitorThread(object):
+class MonitorThread:
 
-    def __init__(self, sdUUID, hostId, interval, changeEvent, checker):
+    def __init__(
+        self, sdUUID, hostId, interval, changeEvent, checker, poolDomain
+    ):
         self.thread = concurrent.thread(
             self._run, log=log, name="monitor/" + sdUUID[:7]
         )
@@ -305,6 +307,7 @@ class MonitorThread(object):
         self.wasShutdown = False
         # Used for synchronizing during the tests
         self.cycleCallback = _NULL_CALLBACK
+        self.poolDomain = poolDomain
 
     def start(self):
         self.thread.start()

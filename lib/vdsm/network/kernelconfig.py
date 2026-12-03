@@ -21,7 +21,7 @@ class KernelConfig(BaseConfig):
     # TODO: The only real dependency is on the products of
     # TODO: NetInfo.getNicsVlanAndBondingForNetwork and on NetInfo.Bondings
     def __init__(self, netinfo):
-        super(KernelConfig, self).__init__({}, {}, {})
+        super().__init__({}, {}, {})
         self._netinfo = netinfo
         for net, net_attr in self._analyze_netinfo_nets(netinfo):
             self.setNetwork(net, net_attr)
@@ -183,7 +183,7 @@ def _remove_zero_values_in_net_qos(net_qos):
 
 
 def _normalize_bonding_opts(config_copy):
-    for bond, bond_attr in config_copy.bonds.items():
+    for _, bond_attr in config_copy.bonds.items():
         # TODO: globalize default bond options from Bond in models.py
         normalized_opts = _parse_bond_options(bond_attr.get('options'))
         if 'mode' not in normalized_opts:

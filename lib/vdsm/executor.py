@@ -22,7 +22,7 @@ class AlreadyStarted(Exception):
     """Executor started multiple times."""
 
 
-class Executor(object):
+class Executor:
     """
     Executes potentially blocking task into background
     threads. Can replace stuck threads with fresh ones.
@@ -133,7 +133,7 @@ class Executor(object):
         for worker in workers:
             worker.join()
 
-    def dispatch(self, callable, timeout=None, discard=True):
+    def dispatch(self, dispatch_callable, timeout=None, discard=True):
         """
         Dispatches a new task to the executor.
 
@@ -157,7 +157,7 @@ class Executor(object):
         """
         if not self._running:
             raise NotRunning()
-        self._tasks.put(Task(callable, timeout, discard))
+        self._tasks.put(Task(dispatch_callable, timeout, discard))
 
     # Serving workers
 
@@ -260,7 +260,7 @@ class _WorkerDiscarded(Exception):
     """Raised if worker was discarded during execution of a task"""
 
 
-class _Worker(object):
+class _Worker:
 
     _log = logging.getLogger('Executor')
 
@@ -372,10 +372,10 @@ class _Worker(object):
         )
 
 
-class Task(object):
+class Task:
 
-    def __init__(self, callable, timeout, discard=True):
-        self._callable = callable
+    def __init__(self, task_callable, timeout, discard=True):
+        self._callable = task_callable
         self.timeout = timeout
         self.discard = discard
         self._start = None
@@ -400,7 +400,7 @@ class Task(object):
         )
 
 
-class TaskQueue(object):
+class TaskQueue:
     """
     Replacement for Queue.Queue, with two important changes:
 

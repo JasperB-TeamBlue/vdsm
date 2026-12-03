@@ -15,7 +15,7 @@ import logging
 log = logging.getLogger('storage.resourcesfactories')
 
 
-class LvmActivation(object):
+class LvmActivation:
     """
     Represents activation state of the LV.
     When the resource is created (i.e. the LV is being activated)
@@ -37,7 +37,9 @@ class LvmActivation(object):
             # If storage not accessible or lvm error occurred
             # the LV deactivation will failure.
             # We can live with it and still release the resource.
-            log.warn("Failure deactivate LV %s/%s (%s)", self._vg, self._lv, e)
+            log.warning(
+                "Failure deactivate LV %s/%s (%s)", self._vg, self._lv, e
+            )
 
 
 class LvmActivationFactory(rm.SimpleResourceFactory):
@@ -58,7 +60,7 @@ class LvmActivationFactory(rm.SimpleResourceFactory):
         return LvmActivation(self._vg, resourceName, lockType)
 
 
-class ImageResource(object):
+class ImageResource:
     """
     Represents resource for image's volumes.
     """

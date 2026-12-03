@@ -45,7 +45,7 @@ class Closed(errors.Base):
     msg = "Operation on closed database connection"
 
 
-def open():
+def open_db():
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
     return DB(conn)
@@ -87,7 +87,7 @@ def create_db():
         conn.executescript(create_table % VERSION)
 
 
-class DB(object):
+class DB:
 
     def __init__(self, conn):
         self._conn = conn
@@ -103,7 +103,7 @@ class DB(object):
 
         raise NotFound(vol_id)
 
-    def iter_volumes(self, vol_ids=[]):
+    def iter_volumes(self, vol_ids=None):
         """
         Lookup volumes info in managed volume database for all volume IDs in
         the vol_ids list and returns a list with volume information for each
@@ -122,7 +122,8 @@ class DB(object):
                 multipath_id
             FROM volumes
         """
-
+        if vol_ids is None:
+            vol_ids = []
         if vol_ids:
             sql += "WHERE vol_id IN ({ids})\n".format(
                 ids=",".join("?" for _ in vol_ids)
@@ -237,7 +238,7 @@ class DB(object):
 # Private
 
 
-class _closed_connection(object):
+class _closed_connection:
 
     def __getattr__(self, name):
         raise Closed

@@ -42,7 +42,7 @@ LocaFsConnectionParameters = namedtuple(
 )
 NfsConnectionParameters = namedtuple(
     "NfsConnectionParameters",
-    "id, export, retrans, timeout, version, " "extraOptions",
+    "id, export, retrans, timeout, version, extraOptions",
 )
 
 FcpConnectionParameters = namedtuple("FcpConnectionParameters", "id")
@@ -117,21 +117,17 @@ class ExampleConnection(Connection):
     def __init__(self, arg1, arg2=None):
         """The connection should get all the information in the ctor.
         connection properties should not be modified after initialization"""
-        pass
 
     @property
     def id(self):
         """The ID of the connection"""
-        pass
 
     def connect(self):
         """Connect if not connected. If connected just return
         successfully"""
-        pass
 
     def disconnect(self):
         """Disconnect if connected. If already disconnected fail silently"""
-        pass
 
     def isConnected(self):
         """Is the connection active. This function should return quickly. Think
@@ -140,12 +136,10 @@ class ExampleConnection(Connection):
         appear to block.
 
         Don't use this to monitor connection health"""
-        pass
 
     def __eq__(self, other):
         """Implement this! It will be used to detect multiple connections to
         the same target"""
-        pass
 
     def __ne__(self, other):
         """Must be implemented otherwise != operator will return True for equal
@@ -219,7 +213,6 @@ class MountConnection(Connection):
         try:
             self._mount.mount(self.options, self._vfsType, cgroup=self.CGROUP)
         except MountError as me:
-            t, v, tb = sys.exc_info()
             try:
                 os.rmdir(self._getLocalPath())
             except OSError as e:
@@ -315,7 +308,7 @@ class GlusterFSConnection(MountConnection):
     def __init__(
         self, id, spec, vfsType=None, options="", mountClass=mount.Mount
     ):
-        super(GlusterFSConnection, self).__init__(
+        super().__init__(
             id, spec, vfsType=vfsType, options=options, mountClass=mountClass
         )
         self._volinfo = None
@@ -739,40 +732,38 @@ class IscsiConnection(Connection):
                 ip = socket.gethostbyname(host)
                 if ip != portal.hostname:
                     raise self.Mismatch(
-                        "target.portal.hostname mismatch: " "%r != %r",
-                        ip,
-                        portal.hostname,
+                        "target.portal.hostname mismatch: %r != %r"
+                        % (ip, portal.hostname)
                     )
 
             except socket.gaierror:
                 raise self.Mismatch(
-                    "target.portal.hostname mismatch: " "%r != %r",
-                    host,
-                    portal.hostname,
+                    "target.portal.hostname mismatch: %r != %r"
+                    % (host, portal.hostname)
                 )
 
         if self._target.portal.port != portal.port:
             raise self.Mismatch(
-                "target.portal.port mismatch: %r != %r",
-                self._target.portal.port,
-                portal.portal,
+                "target.portal.port mismatch: %r != %r"
+                % (self._target.portal.port, portal.port)
             )
 
         if self._target.tpgt is not None and self._target.tpgt != target.tpgt:
             raise self.Mismatch(
-                "target.tpgt mismatch: %r != %r",
-                self._target.tpgt,
-                target.tpgt,
+                "target.tpgt mismatch: %r != %r"
+                % (self._target.tpgt, target.tpgt)
             )
 
         if self._target.iqn != target.iqn:
             raise self.Mismatch(
-                "target.iqn mismatch: %r != %r", self._target.iqn, target.iqn
+                "target.iqn mismatch: %r != %r"
+                % (self._target.iqn, target.iqn)
             )
 
         if self._iface.name != iface.name:
             raise self.Mismatch(
-                "iface.name mismatch: %r != %r", self._iface.name, iface.name
+                "iface.name mismatch: %r != %r"
+                % (self._iface.name, iface.name)
             )
 
         # iscsiadm logout matches a session by transport identity, not
@@ -943,7 +934,7 @@ class UnknownConnectionTypeError(RuntimeError):
     pass
 
 
-class ConnectionFactory(object):
+class ConnectionFactory:
     registeredConnectionTypes = {
         "nfs": NFSConnection,
         "posixfs": MountConnection,

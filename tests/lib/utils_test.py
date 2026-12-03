@@ -30,7 +30,7 @@ from testValidation import brokentest
 EXT_SLEEP = "/usr/bin/sleep"
 
 
-class FakeMonotonicTime(object):
+class FakeMonotonicTime:
 
     def __init__(self, now):
         self.now = now
@@ -543,7 +543,7 @@ class TestExecCmdAffinity(TestCaseBase):
     @forked
     @MonkeyPatch(cmdutils, '_USING_CPU_AFFINITY', True)
     def testResetAffinityWhenConfigured(self):
-        taskset.set(os.getpid(), self.CPU_SET)
+        taskset.set_affinity(os.getpid(), self.CPU_SET)
         self.assertEqual(taskset.get(os.getpid()), self.CPU_SET)
 
         proc = commands.start((EXT_SLEEP, '30s'))
@@ -561,7 +561,7 @@ class TestExecCmdAffinity(TestCaseBase):
     @forked
     @MonkeyPatch(cmdutils, '_USING_CPU_AFFINITY', True)
     def testKeepAffinity(self):
-        taskset.set(os.getpid(), self.CPU_SET)
+        taskset.set_affinity(os.getpid(), self.CPU_SET)
         self.assertEqual(taskset.get(os.getpid()), self.CPU_SET)
 
         proc = commands.start((EXT_SLEEP, '30s'), reset_cpu_affinity=False)
@@ -641,8 +641,8 @@ class TestRound(TestCaseBase):
             (1025, 1024, 2048),
         ]
     )
-    def test_round(self, n, size, result):
-        self.assertEqual(utils.round(n, size), result)
+    def test_round_up(self, n, size, result):
+        self.assertEqual(utils.round_up(n, size), result)
 
 
 @expandPermutations

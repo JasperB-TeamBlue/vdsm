@@ -17,7 +17,7 @@ class XmlSource(enum.Enum):
     LIBVIRT = enum.auto()
 
 
-class MutableDomainDescriptor(object):
+class MutableDomainDescriptor:
 
     def __init__(self, xmlStr):
         self._dom = xmlutils.fromstring(xmlStr)
@@ -60,7 +60,7 @@ class MutableDomainDescriptor(object):
     def get_device_elements_with_attrs(self, tag_name, **kwargs):
         for element in vmxml.find_all(self.devices, tag_name):
             if all(
-                vmxml.attr(element, key) == value
+                vmxml.get_attr(element, key) == value
                 for key, value in kwargs.items()
             ):
                 yield element
@@ -103,7 +103,7 @@ class MutableDomainDescriptor(object):
         vcpu = self._dom.find('./vcpu')
         if vcpu is None:
             raise LookupError('Element vcpu not found in domain XML')
-        cpus = vmxml.attr(vcpu, 'current')
+        cpus = vmxml.get_attr(vcpu, 'current')
         if cpus == '':
             # If attribute current is not present fall-back to element text
             cpus = vcpu.text
@@ -119,7 +119,9 @@ class MutableDomainDescriptor(object):
         """
         tag = 'currentMemory' if current else 'memory'
         memory = vmxml.find_first(self._dom, tag, None)
-        return int(vmxml.text(memory)) // 1024 if memory is not None else None
+        return (
+            int(vmxml.get_text(memory)) // 1024 if memory is not None else None
+        )
 
     def on_reboot_config(self):
         """
@@ -147,7 +149,7 @@ class MutableDomainDescriptor(object):
         cputune = vmxml.find_first(self._dom, 'cputune', None)
         if cputune is None:
             return {}
-        pinning = dict()
+        pinning = {}
         for vcpupin in vmxml.find_all(cputune, 'vcpupin'):
             cpuset = vcpupin.get('cpuset', None)
             vcpu = vcpupin.get('vcpu', None)
@@ -183,17 +185,14 @@ class DomainDescriptor(MutableDomainDescriptor):
         :type xml_source: XmlSource
         :type migration_src: bool
         """
-        super(DomainDescriptor, self).__init__(xmlStr)
+        super().__init__(xmlStr)
         self._xml = xmlStr
         self._xml_source = xml_source
-        self._devices = super(DomainDescriptor, self).devices
-        if (
-            self._xml_source == XmlSource.INITIAL
-            or self._xml_source == XmlSource.MIGRATION_SOURCE
-        ):
+        self._devices = super().devices
+        if self._xml_source in (XmlSource.INITIAL, XmlSource.MIGRATION_SOURCE):
             self._devices_hash = None
         else:
-            self._devices_hash = super(DomainDescriptor, self).devices_hash
+            self._devices_hash = super().devices_hash
 
     @property
     def xml_source(self):

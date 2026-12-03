@@ -64,7 +64,6 @@ _COMMAND_CONVERTER = {
     'getVmStats': 'VM.getStats',
     'getVolumeSize': 'Volume.getSize',
     'getVolumesList': 'StorageDomain.getVolumes',
-    'glusterTasksList': 'GlusterTask.list',
     'glusterVolumeCreate': 'GlusterVolume.create',
     'glusterVolumeSet': 'GlusterVolume.set',
     'glusterVolumesList': 'GlusterVolume.list',
@@ -106,7 +105,7 @@ _COMMAND_CONVERTER = {
 }
 
 
-class _Server(object):
+class _Server:
 
     def __init__(self, client, xml_compat):
         api_strict_mode = config.getboolean('devel', 'api_strict_mode')

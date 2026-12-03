@@ -12,7 +12,7 @@ from .bond_speed import speed
 speed
 
 
-class BondAPI(object):
+class BondAPI:
     """
     Bond driver interface.
     """
@@ -30,7 +30,7 @@ class BondAPI(object):
     def __enter__(self):
         return self
 
-    def __exit__(self, type, value, traceback):
+    def __exit__(self, exc_type, value, traceback):
         pass
 
     @abc.abstractmethod
@@ -113,7 +113,7 @@ class BondAPI(object):
                 slave.down()
 
 
-class Drivers(object):
+class Drivers:
     SYSFS = 'sysfs_driver'
 
 

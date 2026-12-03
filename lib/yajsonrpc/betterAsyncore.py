@@ -105,7 +105,7 @@ class Dispatcher(asyncore.dispatcher):
     ):
         addrinfo = socket.getaddrinfo(addr[0], addr[1], family, type)
         self.family_and_type = family, type
-        family, socktype, proto, _, sockaddr = addrinfo[0]
+        family, socktype, proto, _, _ = addrinfo[0]
         sock = socket.socket(family, socktype, proto)
         if sslctx:
             sock = sslctx.wrapSocket(sock)
@@ -215,7 +215,7 @@ class AsyncoreEvent(asyncore.file_dispatcher):
         asyncore.file_dispatcher.close(self)
 
 
-class Reactor(object):
+class Reactor:
     """
     map dictionary maps sock.fileno() to channels to watch. We add channels to
     it by running add_dispatcher and removing by remove_dispatcher.

@@ -25,7 +25,7 @@ def context(func):
     return inner
 
 
-class ConfigFile(object):
+class ConfigFile:
     """
     During installation vdsm is responsible for editing configuration files of
     its dependencies - libvirtd.conf, qemu.conf and others.
@@ -80,14 +80,21 @@ class ConfigFile(object):
         # remove 'lineComment' at 4.0. see  'Backward compatibility'
         self._lineComment = lineComment
         self._version = version
+        self._prefixRemove = False
+        self._prefixAdd = False
+        self._entries = {}
+        self._section = None
+        self._oldmod = None
+        self._remove = False
+        self._rmstate = None
 
     def __enter__(self):
         if self._context:
             raise RuntimeError("can only enter once")
         self._entries = {}
         self._context = True
-        self._prefixRemove = None
-        self._prefixAdd = None
+        self._prefixRemove = False
+        self._prefixAdd = False
         self._section = None
         self._oldmod = os.stat(self._filename).st_mode
         self._remove = None
@@ -124,10 +131,10 @@ class ConfigFile(object):
             return oldlines
 
     def _start(self):
-        return u"%s-%s\n" % (self._sectionStart, self._version)
+        return "%s-%s\n" % (self._sectionStart, self._version)
 
     def _end(self):
-        return u"%s-%s\n" % (self._sectionEnd, self._version)
+        return "%s-%s\n" % (self._sectionEnd, self._version)
 
     def _writeSection(self, f):
         f.write(self._start())
@@ -137,7 +144,7 @@ class ConfigFile(object):
     def _writeEntries(self, f):
         f.write(self._start())
         for key, val in sorted(self._entries.items()):
-            f.write(u"{k}={v}\n".format(k=key, v=val))
+            f.write("{k}={v}\n".format(k=key, v=val))
         f.write(self._end())
 
     def __exit__(self, exec_ty, exec_val, tb):
@@ -157,8 +164,8 @@ class ConfigFile(object):
                         if key not in self._entries:
                             f.write(fullline)
                         else:
-                            f.write(u'## commented out by vdsm\n')
-                            f.write(u'# %s\n' % (fullline))
+                            f.write('## commented out by vdsm\n')
+                            f.write('# %s\n' % (fullline))
                     if self._entries:
                         self._writeEntries(f)
 
@@ -225,7 +232,7 @@ class ConfigFile(object):
         return False
 
 
-class ParserWrapper(object):
+class ParserWrapper:
     """
     configparser is for parsing of ini files. Use this
     class for files with no sections.

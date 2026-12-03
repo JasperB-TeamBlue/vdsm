@@ -79,11 +79,11 @@ def _create_default_extra_info(devices):
 
 def _get_qos_info_from_net(nets_info):
     return [
-        dict(
-            host_qos=attrs['hostQos'],
-            southbound=attrs['southbound'],
-            net_name=net,
-        )
+        {
+            "host_qos": attrs['hostQos'],
+            "southbound": attrs['southbound'],
+            "net_name": net,
+        }
         for net, attrs in nets_info.items()
         if 'hostQos' in attrs
     ]
@@ -119,7 +119,7 @@ def _add_qos_info_to_southbound(qos_list, devices_info):
         if not sb_qos_info:
             sb_qos_info = devices_sb_info['qos'] = []
 
-        qos_info = dict(hostQos=host_qos, vlan=int(vlan))
+        qos_info = {"hostQos": host_qos, "vlan": int(vlan)}
 
         sb_qos_info.append(qos_info)
 
@@ -344,7 +344,7 @@ def _getNetInfo(iface, bridged, routes, ipaddrs):
             }
         )
     except (IOError, OSError) as e:
-        if e.errno == errno.ENOENT or e.errno == errno.ENODEV:
+        if e.errno in (errno.ENOENT, errno.ENODEV):
             logging.info('Obtaining info for net %s.', iface, exc_info=True)
             raise NetworkIsMissing('Network %s was not found' % iface)
         else:
@@ -352,7 +352,7 @@ def _getNetInfo(iface, bridged, routes, ipaddrs):
     return data
 
 
-class NetInfo(object):
+class NetInfo:
     def __init__(self, _netinfo):
         self.networks = _netinfo['networks']
         self.vlans = _netinfo['vlans']
@@ -402,4 +402,4 @@ class CachingNetInfo(NetInfo):
     def __init__(self, _netinfo=None):
         if _netinfo is None:
             _netinfo = get()
-        super(CachingNetInfo, self).__init__(_netinfo)
+        super().__init__(_netinfo)

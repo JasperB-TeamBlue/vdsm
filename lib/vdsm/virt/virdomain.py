@@ -12,11 +12,11 @@ class NotConnectedError(Exception):
     """
 
 
-class TimeoutError(libvirt.libvirtError):
+class OperationTimeoutError(libvirt.libvirtError):
     pass
 
 
-class Disconnected(object):
+class Disconnected:
 
     def __init__(self, vmid):
         self.vmid = vmid
@@ -41,7 +41,7 @@ class Defined(Disconnected):
         :param dom: libvirt domain accessor created by `VM` class
         :type dom: libvirt.virDomain instance (or its wrapper)
         """
-        super(Defined, self).__init__(vmid)
+        super().__init__(vmid)
         self._dom = dom
 
     @property
@@ -70,7 +70,7 @@ class Defined(Disconnected):
         self._dom.undefineFlags(flags)
 
 
-class Notifying(object):
+class Notifying:
     # virDomain wrapper that notifies vm when a method raises an exception with
     # get_error_code() = VIR_ERR_OPERATION_TIMEOUT
 
@@ -105,7 +105,7 @@ class Notifying(object):
             except libvirt.libvirtError as e:
                 if e.get_error_code() == libvirt.VIR_ERR_OPERATION_TIMEOUT:
                     self._cb(True)
-                    toe = TimeoutError(e.get_error_message())
+                    toe = OperationTimeoutError(e.get_error_message())
                     toe.err = e.err
                     raise toe
                 raise
@@ -124,7 +124,7 @@ def expose(*method_names):
     Example usage:
 
         @virdomain.expose("backupBegin", "backupEnd")
-        class BackupDomain(object):
+        class BackupDomain:
             def __init__(self, vm):
                 self._vm = vm
 

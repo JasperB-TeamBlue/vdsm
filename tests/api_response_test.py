@@ -5,7 +5,7 @@ from vdsm.common import api
 from vdsm.common import concurrent
 from vdsm.common import exception
 from vdsm.common import response
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 
 from testlib import Sigargs
 from testlib import VdsmTestCase as TestCaseBase
@@ -76,7 +76,7 @@ class TestResponse(TestCaseBase):
         self.assertEqual(res, response.success(foo=foo))
 
 
-class FakeVM(object):
+class FakeVM:
 
     @api.method
     def fail(self, exc):
@@ -166,9 +166,9 @@ def run_with_vars(context, task, func, *args, **kwargs):
 
     def run():
         if context:
-            vars.context = context
+            thread_vars.context = context
         if task:
-            vars.task = task
+            thread_vars.task = task
         try:
             result[0] = (True, func(*args, **kwargs))
         except Exception as exc:
@@ -184,13 +184,13 @@ def run_with_vars(context, task, func, *args, **kwargs):
     return value
 
 
-class Task(object):
+class Task:
 
     def __init__(self, id):
         self.id = id
 
 
-class Logged(object):
+class Logged:
 
     @api.logged("test")
     def succeed(self, *args, **kwargs):

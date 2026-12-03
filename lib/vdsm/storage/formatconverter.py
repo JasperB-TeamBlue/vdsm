@@ -67,7 +67,7 @@ def v3DomainConverter(repoPath, hostId, domain, isMsd):
     currentVersion = domain.getVersion()
 
     log.debug(
-        "Starting conversion for domain %s from version %s " "to version %s",
+        "Starting conversion for domain %s from version %s to version %s",
         domain.sdUUID,
         currentVersion,
         targetVersion,
@@ -97,7 +97,7 @@ def v3DomainConverter(repoPath, hostId, domain, isMsd):
 
     def v3UpgradeVolumePermissions(vol):
         log.debug(
-            "Changing permissions (read-write) for the " "volume %s",
+            "Changing permissions (read-write) for the volume %s",
             vol.volUUID,
         )
         # Using the internal call to skip the domain V3 validation,
@@ -125,7 +125,7 @@ def v3DomainConverter(repoPath, hostId, domain, isMsd):
         )
 
         # Updating the volumes one by one, doesn't require activation
-        for volUUID, (imgUUIDs, parentUUID) in allVolumes.items():
+        for volUUID, (imgUUIDs, _) in allVolumes.items():
             # The first imgUUID is the imgUUID of the template or the only
             # imgUUID where the volUUID appears.
             vol = domain.produceVolume(imgUUIDs[0], volUUID)
@@ -162,7 +162,7 @@ def v3DomainConverter(repoPath, hostId, domain, isMsd):
     try:
         if isMsd:
             log.debug(
-                "Acquiring the cluster lock for domain %s with " "host id: %s",
+                "Acquiring the cluster lock for domain %s with host id: %s",
                 domain.sdUUID,
                 hostId,
             )
@@ -178,7 +178,7 @@ def v3DomainConverter(repoPath, hostId, domain, isMsd):
         v3ReallocateMetadataSlot(domain, allVolumes)
 
         # Updating the volumes one by one, doesn't require activation
-        for volUUID, (imgUUIDs, parentUUID) in allVolumes.items():
+        for volUUID, (imgUUIDs, _) in allVolumes.items():
             log.debug("Converting volume: %s", volUUID)
 
             # Maintaining a dict of {images: parent_image}
@@ -335,7 +335,7 @@ def v3DomainConverter(repoPath, hostId, domain, isMsd):
             domain._clusterLock.release(domain.getClusterLease())
         except:
             log.error(
-                "Unable to release the old cluster lock for domain " "%s ",
+                "Unable to release the old cluster lock for domain %s ",
                 domain.sdUUID,
                 exc_info=True,
             )
@@ -432,7 +432,7 @@ _IMAGE_REPOSITORY_CONVERSION_TABLE = {
 }
 
 
-class FormatConverter(object):
+class FormatConverter:
     def __init__(self, conversionTable):
         self._convTable = conversionTable
 

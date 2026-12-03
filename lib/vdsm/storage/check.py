@@ -30,7 +30,7 @@ EXEC_ERROR = 127
 _log = logging.getLogger("storage.check")
 
 
-class CheckService(object):
+class CheckService:
     """
     Provides path checking service.
 
@@ -132,7 +132,7 @@ RUNNING = "running"
 STOPPING = "stopping"
 
 
-class DirectioChecker(object):
+class DirectioChecker:
     """
     Check path availability using direct I/O.
 
@@ -213,7 +213,7 @@ class DirectioChecker(object):
         Raises RuntimeError if the checker is running.
         """
         if self._state is not IDLE:
-            raise RuntimeError("Checker is %s", self._state)
+            raise RuntimeError("Checker is %s" % self._state)
         self._state = RUNNING
         _log.debug("Checker %r started", self._path)
         self._stopped.clear()
@@ -379,7 +379,7 @@ class DirectioChecker(object):
         return "<%s at 0x%x>" % (" ".join(info), id(self))
 
 
-class CheckResult(object):
+class CheckResult:
 
     _PATTERN = re.compile(br".*, ([\de\-.]+) s,[^,]+")
 

@@ -105,7 +105,7 @@ class PopenAdapter:
         return self._proc.exitcode
 
 
-class _SuperVdsm(object):
+class _SuperVdsm:
 
     log = logging.getLogger("SuperVdsm.ServerCallback")
 
@@ -127,7 +127,10 @@ class _SuperVdsm(object):
     def readSessionInfo(self, sessionID):
         return _readSessionInfo(sessionID)
 
-    def _runAs(self, user, groups, func, args=(), kwargs={}):
+    def _runAs(self, user, groups, func, args=(), kwargs=None):
+        if kwargs is None:
+            kwargs = {}
+
         def child(writer):
             try:
                 uid = resolveUid(user)

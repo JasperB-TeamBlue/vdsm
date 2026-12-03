@@ -1,12 +1,7 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-import errno
-import os
-
-from vdsm.tool.configfile import ConfigFile
-
-'''
+"""
 The following function are being used for property conf file configuration
 For example, in libvirt and abrt configurators we use those helper functions
 to manage the files in the following way:
@@ -21,7 +16,12 @@ FILES = {
     }
 }
 
-'''
+"""
+
+import errno
+import os
+
+from vdsm.tool.configfile import ConfigFile
 
 
 def get_file_path(fname, files):
@@ -35,11 +35,11 @@ def remove_conf(files, version):
     """
     calling removeConf func for all files in dict with conf version to remove
     """
-    for cfile, content in files.items():
+    for _, content in files.items():
         content['removeConf'](content['path'], version)
 
 
-def add_section(content, version, vdsmConfiguration={}):
+def add_section(content, version, vdsmConfiguration=None):
     """
     Add a 'configuration section by vdsm' part to a config file.
     This section contains only keys not originally defined
@@ -47,7 +47,7 @@ def add_section(content, version, vdsmConfiguration={}):
     """
     configuration = {}
     for fragment in content['fragments']:
-        if vdsmConfiguration:
+        if vdsmConfiguration is not None:
             if is_applicable(fragment, vdsmConfiguration):
                 configuration.update(fragment['content'])
         else:
