@@ -1,21 +1,6 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-from contextlib import contextmanager
-import logging
-import operator
-import threading
-import xml.etree.ElementTree as ET
-
-import libvirt
-
-from vdsm.common import conv
-from vdsm.common import errors
-from vdsm.common import xmlutils
-from vdsm.virt import vmxml
-from vdsm.virt import xmlconstants
-from vdsm import utils
-
 """
 This module allows to store and retrieve key/value pairs into the etree
 representation of a libvirt domain XML. Each set of key/value pairs will be
@@ -45,6 +30,21 @@ The flow is:
 2. update the data you need to work with
 3. send back the metadata using this module
 """
+
+from contextlib import contextmanager
+import logging
+import operator
+import threading
+import xml.etree.ElementTree as ET
+
+import libvirt
+
+from vdsm.common import conv
+from vdsm.common import errors
+from vdsm.common import xmlutils
+from vdsm.virt import vmxml
+from vdsm.virt import xmlconstants
+from vdsm import utils
 
 
 _CUSTOM = 'custom'
@@ -111,7 +111,7 @@ class MissingDevice(Error):
     msg = 'Failed to uniquely identify one device using the given attributes'
 
 
-class Metadata(object):
+class Metadata:
     """
     Use this class to load or dump a group (see the module docstring) from
     or to a metadata element.
@@ -240,8 +240,7 @@ class Metadata(object):
         """
         Namespace-aware wrapper for elem.findall()
         """
-        for elt in elem.findall(self._add_ns(tag)):
-            yield elt
+        yield from elem.findall(self._add_ns(tag))
 
     def dump_sequence(self, element_name, subelement_name, sequence):
         """
@@ -332,7 +331,7 @@ def create(name, namespace, namespace_uri, **kwargs):
     return metadata_obj.dump(name, **kwargs)
 
 
-class Descriptor(object):
+class Descriptor:
 
     _log = logging.getLogger('virt.metadata.Descriptor')
 
@@ -403,10 +402,6 @@ class Descriptor(object):
             return (
                 bool(self._values) or bool(self._devices) or bool(self._custom)
             )
-
-    # pylint: disable=nonzero-method
-    def __nonzero__(self):  # TODO: drop when py2 is no longer needed
-        return self.__bool__()
 
     @classmethod
     def from_xml(

@@ -201,9 +201,7 @@ class HotunplugTimeout(Exception):
 
 class MissingLibvirtDomainError(Exception):
     def __init__(self, reason=vmexitreason.LIBVIRT_DOMAIN_MISSING):
-        super(MissingLibvirtDomainError, self).__init__(
-            vmexitreason.exitReasons.get(reason, 'Missing VM')
-        )
+        super().__init__(vmexitreason.exitReasons.get(reason, 'Missing VM'))
         self.reason = reason
 
 
@@ -238,7 +236,7 @@ _MIGRATION_ORIGIN = '_MIGRATION_ORIGIN'
 _FILE_ORIGIN = '_FILE_ORIGIN'
 
 
-class _AlteredState(object):
+class _AlteredState:
 
     def __init__(
         self, origin=None, path=None, destination=None, from_snapshot=False
@@ -250,9 +248,6 @@ class _AlteredState(object):
 
     def __bool__(self):
         return self.origin is not None
-
-    # TODO: drop when py2 is no longer needed
-    __nonzero__ = __bool__
 
 
 def _undefine_vm_flags():
@@ -289,7 +284,7 @@ def _undefine_stale_domain(vm, connection):
         doms_to_remove.append(dom)
     for dom in doms_to_remove:
         try:
-            state, reason = dom.state(0)
+            state, _ = dom.state(0)
             if state in vmstatus.LIBVIRT_DOWN_STATES:
                 flags = _undefine_vm_flags()
                 dom.undefineFlags(flags)
@@ -307,7 +302,7 @@ def _undefine_stale_domain(vm, connection):
                 raise
 
 
-class Vm(object):
+class Vm:
     """
     Used for abstracting communication between various parts of the
     system and Qemu.
@@ -711,8 +706,7 @@ class Vm(object):
         for tpm in self._domain.get_device_elements('tpm'):
             if tpm.find("backend[@type='emulator']") is not None:
                 return True
-        else:
-            return False
+        return False
 
     def _read_tpm_data(self, last_modified):
         proxy = supervdsm.getProxy()
@@ -893,7 +887,7 @@ class Vm(object):
         This is done to avoid interfaces with same node name (sd*) from
         colliding.
         '''
-        if iface == 'sata' or iface == 'scsi':
+        if iface in ('sata', 'scsi'):
             return 'sd'
         return iface
 
@@ -1116,7 +1110,7 @@ class Vm(object):
             if reason == libvirt.VIR_DOMAIN_RUNNING_POSTCOPY:
                 # post-copy migration on the destination
                 self.log.info(
-                    "Post-copy incoming migration detected " "in recovery"
+                    "Post-copy incoming migration detected in recovery"
                 )
                 self.set_last_status(
                     vmstatus.MIGRATION_DESTINATION, vmstatus.WAIT_FOR_LAUNCH
@@ -1504,16 +1498,16 @@ class Vm(object):
                 domain_id=vol_pdiv["domainID"],
                 volume_id=vol_pdiv["volumeID"],
             )
-        return dict(
-            result=dict(
-                apparentsize=str(vol_size.apparentsize),
-                truesize=str(vol_size.truesize),
-            )
-        )
+        return {
+            "result": {
+                "apparentsize": str(vol_size.apparentsize),
+                "truesize": str(vol_size.truesize),
+            }
+        }
 
     def refresh_volume(self, volInfo):
         self.log.debug(
-            "Refreshing drive volume for %s (domainID: %s, " "volumeID: %s)",
+            "Refreshing drive volume for %s (domainID: %s, volumeID: %s)",
             volInfo['name'],
             volInfo['domainID'],
             volInfo['volumeID'],
@@ -1587,7 +1581,7 @@ class Vm(object):
                 self.log.info("VM resumed")
         else:
             raise Exception(
-                "Unsupported resume behavior value: %s", (resume_behavior,)
+                "Unsupported resume behavior value: %s" % (resume_behavior,)
             )
 
     def _paused_long_enough_to_kill(self):
@@ -2293,7 +2287,7 @@ class Vm(object):
                 " number of CPUs (%d)"
                 % (len(cpusets), self.get_number_of_cpus())
             )
-        for vcpu, cpuset in enumerate(cpusets):
+        for _, cpuset in enumerate(cpusets):
             if cpuset is None:
                 continue
             # Try parsing the content to validate it
@@ -2404,7 +2398,7 @@ class Vm(object):
                 self.destroy()
         else:
             self.log.warning(
-                "Unhandled state after a recovered migration: " "%s, %s",
+                "Unhandled state after a recovered migration: %s, %s",
                 state,
                 reason,
             )
@@ -2777,7 +2771,7 @@ class Vm(object):
         attrs, data = get_metadata(dev_class, dev_obj)
         if not attrs:
             self.log.error(
-                "No attrs trying to save metadata for " "hotplugged device %s",
+                "No attrs trying to save metadata for hotplugged device %s",
                 dev_obj,
             )
         else:
@@ -2827,8 +2821,7 @@ class Vm(object):
             )
             yield vmdevices.hostdevice.HostDevice(dom, meta, self.log)
         for dev_objects in self._devices.values():
-            for dev_object in dev_objects[:]:
-                yield dev_object
+            yield from dev_objects[:]
 
     def _setup_devices(self):
         """
@@ -2995,7 +2988,7 @@ class Vm(object):
 
         if self.recovering:
             dom = self._connection.lookupByUUIDString(self.id)
-            state, reason = dom.state(0)
+            state, _ = dom.state(0)
             if state in vmstatus.LIBVIRT_DOWN_STATES:
                 self._dom = virdomain.Defined(self.id, dom)
                 return
@@ -3129,7 +3122,7 @@ class Vm(object):
         devices = self._devices[hwclass.DISK]
 
         for element in domain.get_device_elements('disk'):
-            if vmxml.attr(element, 'device') == 'disk':
+            if vmxml.get_attr(element, 'device') == 'disk':
                 change_disk(element, devices, self.log)
                 self._remove_backingstore_configuration(element)
 
@@ -3156,7 +3149,7 @@ class Vm(object):
 
         with domain.metadata_descriptor() as domain_md:
             for element in domain.get_device_elements('disk'):
-                if vmxml.attr(element, 'device') == 'disk':
+                if vmxml.get_attr(element, 'device') == 'disk':
                     change_disk(element, devices, self.log)
                     self._remove_backingstore_configuration(element)
 
@@ -3184,13 +3177,13 @@ class Vm(object):
         :rtype boolean
         """
         for disk_element in self._domain.get_device_elements('disk'):
-            if vmxml.attr(disk_element, 'device') == 'disk':
+            if vmxml.get_attr(disk_element, 'device') == 'disk':
                 source = vmxml.find_first(disk_element, 'source', None)
                 if source is not None:
                     path = (
-                        vmxml.attr(source, 'file')
-                        or vmxml.attr(source, 'dev')
-                        or vmxml.attr(source, 'name')
+                        vmxml.get_attr(source, 'file')
+                        or vmxml.get_attr(source, 'dev')
+                        or vmxml.get_attr(source, 'name')
                     )
                 else:
                     path = ''
@@ -3735,7 +3728,7 @@ class Vm(object):
         if qos is not None:
             try:
                 vcpuLimit = vmxml.find_first(qos, "vcpuLimit")
-                self._vcpuLimit = vmxml.text(vcpuLimit)
+                self._vcpuLimit = vmxml.get_text(vcpuLimit)
             except vmxml.NotFound:
                 # missing vcpuLimit node
                 self._vcpuLimit = None
@@ -4080,7 +4073,7 @@ class Vm(object):
             sdDom = sdc.sdCache.produce_manifest(diskParams['domainID'])
             operation = qemuimg.create(
                 transientPath,
-                format=qemuimg.FORMAT.QCOW2,
+                disk_format=qemuimg.FORMAT.QCOW2,
                 qcow2Compat=sdDom.qcow2_compat(),
                 backing=diskParams['path'],
                 backingFormat=driveFormat,
@@ -4091,7 +4084,7 @@ class Vm(object):
             self.log.info("Unlinking transient disk volume %r", transientPath)
             os.unlink(transientPath)  # Closing after deletion is correct
             self.log.exception(
-                "Failed to create the transient disk for " "volume %s",
+                "Failed to create the transient disk for volume %s",
                 diskParams['volumeID'],
             )
         finally:
@@ -4334,7 +4327,7 @@ class Vm(object):
         False positive (domain is reported ready, but it is NOT) is avoided
         """
         try:
-            state, details, stateTime = self._dom.controlInfo()
+            state, _, _ = self._dom.controlInfo()
         except virdomain.NotConnectedError:
             # this method may be called asynchronously by periodic
             # operations. Thus, we must use a try/except block
@@ -4560,7 +4553,7 @@ class Vm(object):
             conf = self._findDriveConfigByName(driveParams["name"])
         except LookupError:
             self.log.error(
-                "Unable to update the device configuration " "for disk %s",
+                "Unable to update the device configuration for disk %s",
                 driveParams["name"],
             )
         else:
@@ -4884,7 +4877,7 @@ class Vm(object):
             self._dom.blockJobAbort(drive.name, flags=blockJobFlags)
         except Exception:
             self.log.exception(
-                "Unable to stop the replication for" " the drive: %s",
+                "Unable to stop the replication for the drive: %s",
                 drive.name,
             )
             return response.error('changeDisk')  # Finally is evaluated
@@ -4896,7 +4889,7 @@ class Vm(object):
                     # There is nothing we can do at this point other
                     # than logging
                     self.log.exception(
-                        "Unable to teardown the previous chain:" " %s",
+                        "Unable to teardown the previous chain: %s",
                         diskToTeardown,
                     )
                 self.updateDriveParameters(dstDiskCopy)
@@ -4905,7 +4898,7 @@ class Vm(object):
                 except errors.StorageUnavailableError as e:
                     # Will be recovered on the next monitoring cycle
                     self.log.error(
-                        "Unable to update drive %r volume size: " "%s",
+                        "Unable to update drive %r volume size: %s",
                         drive.name,
                         e,
                     )
@@ -5036,7 +5029,8 @@ class Vm(object):
                 self.log.exception(
                     "Cannot get disk %s new size: %s", drive.name, e
                 )
-                return response.error('resizeErr')
+                newVirtualSize = None
+        if newVirtualSize is not None:
             self._setVolumeSize(
                 drive.domainID,
                 drive.poolID,
@@ -5044,8 +5038,9 @@ class Vm(object):
                 drive.volumeID,
                 newVirtualSize,
             )
-
-        return {'status': doneCode, 'size': str(newVirtualSize)}
+            return {'status': doneCode, 'size': str(newVirtualSize)}
+        else:
+            return response.error('resizeErr')
 
     def _diskSizeExtendRaw(self, drive, newSizeBytes):
         # Picking up the drive size extension.
@@ -5202,7 +5197,7 @@ class Vm(object):
         self._watchdogEvent["time"] = time.time()
         self._watchdogEvent["action"] = actionEnum[action]
         self.log.info(
-            "Watchdog event comes from guest %s. " "Action: %s",
+            "Watchdog event comes from guest %s. Action: %s",
             self.name,
             actionToString(action),
         )
@@ -5586,7 +5581,7 @@ class Vm(object):
         consoleDisconnectActionDelay,
         params,
     ):
-        if vmxml.attr(graphics, 'type') == 'vnc':
+        if vmxml.get_attr(graphics, 'type') == 'vnc':
             self._check_fips_params_valid(params)
 
             vnc_username = params.get('vncUsername')
@@ -5603,7 +5598,7 @@ class Vm(object):
                 '%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() + float(seconds))
             )
             vmxml.set_attr(graphics, 'passwdValidTo', validto)
-        if connAct is not None and vmxml.attr(graphics, 'type') == 'spice':
+        if connAct is not None and vmxml.get_attr(graphics, 'type') == 'spice':
             vmxml.set_attr(graphics, 'connected', connAct)
         hooks.before_vm_set_ticket(self._domain.xml, self._custom, params)
         try:
@@ -5614,7 +5609,7 @@ class Vm(object):
             self._console_disconnect_action_delay = (
                 consoleDisconnectActionDelay or 0
             )
-        except virdomain.TimeoutError as tmo:
+        except virdomain.OperationTimeoutError as tmo:
             raise exception.SpiceTicketError(str(tmo))
 
         else:
@@ -5629,7 +5624,7 @@ class Vm(object):
         graphics = self._findGraphicsDeviceXMLByType('spice')  # cannot fail
         validto = max(
             time.strptime(
-                vmxml.attr(graphics, 'passwdValidTo'), '%Y-%m-%dT%H:%M:%S'
+                vmxml.get_attr(graphics, 'passwdValidTo'), '%Y-%m-%dT%H:%M:%S'
             ),
             time.gmtime(time.time() + newlife),
         )
@@ -6104,7 +6099,7 @@ class Vm(object):
             # the VM was already shut off asynchronously,
             # so ignore error and quickly exit
             self.log.warning(
-                'failed to invoke acpiShutdown: ' 'domain not connected'
+                'failed to invoke acpiShutdown: domain not connected'
             )
             return response.error('down')
         else:
@@ -6117,7 +6112,7 @@ class Vm(object):
             # the VM was already shut off asynchronously,
             # so ignore error and quickly exit
             self.log.warning(
-                'failed to invoke acpiReboot: ' 'domain not connected'
+                'failed to invoke acpiReboot: domain not connected'
             )
             return response.error('down')
         else:
@@ -6217,7 +6212,7 @@ class Vm(object):
         # down on the destination to Engine and wait for destroy request from
         # it.
         self.log.warning(
-            "Migration failed in post-copy, " "the VM will be destroyed"
+            "Migration failed in post-copy, the VM will be destroyed"
         )
         self.setDownStatus(ERROR, vmexitreason.POSTCOPY_MIGRATION_FAILED)
         if clean_vm:
@@ -6426,7 +6421,7 @@ class Vm(object):
         self._vmCreationEvent.wait()
         prepare_timeout = self._migration_destination_prepare_timeout()
         self.log.debug(
-            'migration destination: waiting %ss ' 'for path preparation',
+            'migration destination: waiting %ss for path preparation',
             prepare_timeout,
         )
         self._incoming_migration_prepared.wait(prepare_timeout)
@@ -6475,7 +6470,7 @@ class Vm(object):
             'mime_type': mime_type,
         }
 
-        return dict(result=logutils.Suppressed(result))
+        return {"result": logutils.Suppressed(result)}
 
     def sync_jobs_metadata(self):
         with self._md_desc.values() as vm:
@@ -6652,7 +6647,7 @@ class Vm(object):
         )
         if res['status']['code'] != 0:
             self.log.error(
-                "Unable to get info of volume %s (domain: %s image:" " %s)",
+                "Unable to get info of volume %s (domain: %s image: %s)",
                 volumeID,
                 drive.domainID,
                 drive.imageID,
@@ -6696,12 +6691,14 @@ class Vm(object):
         if res['status']['code'] != 0:
             raise errors.StorageUnavailableError(
                 "Unable to sync volume chain for image %s in domain %s volume "
-                "%s requested chain %s: %s",
-                imageID,
-                domainID,
-                volumeID,
-                newVols,
-                res["status"]["message"],
+                "%s requested chain %s: %s"
+                % (
+                    imageID,
+                    domainID,
+                    volumeID,
+                    newVols,
+                    res["status"]["message"],
+                )
             )
 
     def getDiskDevices(self):
@@ -6738,7 +6735,7 @@ class Vm(object):
             return
 
         self.log.warning(
-            'monitor became unresponsive' ' (command timeout, age=%s)',
+            'monitor became unresponsive (command timeout, age=%s)',
             stats_age,
         )
         stats['monitorResponse'] = '-1'

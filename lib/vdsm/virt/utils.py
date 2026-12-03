@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+"""
+shared utilities and common code for the virt package
+"""
+
 import logging
 import os
 import random
@@ -20,9 +24,6 @@ from vdsm.common.time import monotonic_time
 from vdsm.config import config
 from vdsm.constants import P_VDSM_LOG
 
-"""
-shared utilities and common code for the virt package
-"""
 
 _COMMANDS_LOG_DIR = os.path.join(P_VDSM_LOG, 'commands')
 
@@ -48,7 +49,7 @@ class ItemExpired(KeyError):
     pass
 
 
-class ExpiringCache(object):
+class ExpiringCache:
     """
     ExpiringCache behaves like a dict, but an expiration time
     is attached to each key. Thread safe.
@@ -105,10 +106,6 @@ class ExpiringCache(object):
 
             return bool(self._items)
 
-    # pylint: disable=nonzero-method
-    def __nonzero__(self):  # TODO: drop when py2 is no longer needed
-        return self.__bool__()
-
     # private
 
     def _get_live(self, key):
@@ -131,7 +128,7 @@ def cleanup_guest_socket(sock):
     rm_file(sock)
 
 
-class DynamicBoundedSemaphore(object):
+class DynamicBoundedSemaphore:
     """
     Bounded Semaphore with the additional ability
     to dynamically adjust its `bound`.
@@ -209,7 +206,7 @@ class DynamicBoundedSemaphore(object):
         # context manager otherwise release() would deadlock since it also
         # tries to obtain the lock
         if delta > 0:
-            for i in range(delta):
+            for _ in range(delta):
                 self.release()
 
 
@@ -224,7 +221,7 @@ class TeardownError(Exception):
     pass
 
 
-class prepared(object):
+class prepared:
     """
     A context manager to prepare a group of objects (for example, disk images)
     for an operation.
@@ -288,7 +285,7 @@ class LockTimeout(RuntimeError):
         )
 
 
-class TimedAcquireLock(object):
+class TimedAcquireLock:
 
     def __init__(self, lockid):
         self._lockid = lockid
@@ -410,7 +407,7 @@ def run_logging(args, log_tag=None):
     return cmd_log_path
 
 
-class LibguestfsCommand(object):
+class LibguestfsCommand:
     def __init__(self, path):
         self._args = [path, '-v', '-x']
 

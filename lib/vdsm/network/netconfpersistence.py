@@ -24,7 +24,7 @@ CONF_PERSIST_DIR = constants.P_VDSM_LIB + 'persistence/netconf'
 VOLATILE_NET_ATTRS = ('blockingdhcp',)
 
 
-class BaseConfig(object):
+class BaseConfig:
     def __init__(self, networks, bonds, devices):
         self.networks = networks
         self.bonds = bonds
@@ -94,9 +94,6 @@ class BaseConfig(object):
         # TODO: The new devices config is not handled
         return True if self.networks or self.bonds else False
 
-    # TODO: drop when py2 is no longer needed
-    __nonzero__ = __bool__
-
     @staticmethod
     def _confDictDiff(lhs, rhs):
         result = {}
@@ -137,7 +134,7 @@ class Config(BaseConfig):
             _filter_out_volatile_net_attrs(net_attrs)
         bonds = self._getConfigs(self.bondingsPath)
         devices = self._getConfigs(self.devicesPath)
-        super(Config, self).__init__(nets, bonds, devices)
+        super().__init__(nets, bonds, devices)
 
     def delete(self):
         self.networks = {}
@@ -228,7 +225,7 @@ class Config(BaseConfig):
 
 class RunningConfig(Config):
     def __init__(self):
-        super(RunningConfig, self).__init__(CONF_RUN_DIR)
+        super().__init__(CONF_RUN_DIR)
 
     @staticmethod
     def store():
@@ -244,10 +241,10 @@ class RunningConfig(Config):
 
 class PersistentConfig(Config):
     def __init__(self):
-        super(PersistentConfig, self).__init__(CONF_PERSIST_DIR)
+        super().__init__(CONF_PERSIST_DIR)
 
 
-class Transaction(object):
+class Transaction:
     def __init__(self, config=None, persistent=True, in_rollback=False):
         self.config = config if config is not None else RunningConfig()
         self.base_config = deepcopy(self.config)
