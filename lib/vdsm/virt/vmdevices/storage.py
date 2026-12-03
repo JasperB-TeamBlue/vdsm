@@ -173,7 +173,7 @@ class Drive(core.Base):
             readonly = vmxml.find_first(x, 'readonly', None) is not None
             bootOrder = vmxml.find_attr(x, 'boot', 'order')
 
-            devType = vmxml.attr(x, 'device')
+            devType = vmxml.get_attr(x, 'device')
             if devType == 'disk':
                 # raw/qcow2
                 drv = vmxml.find_attr(x, 'driver', 'type')
@@ -240,7 +240,7 @@ class Drive(core.Base):
                     and dev['path'] != devPath
                 ):
                     vm.log.warning(
-                        'updating drive %s config path from %s ' 'to %s',
+                        'updating drive %s config path from %s to %s',
                         dev['alias'],
                         dev['path'],
                         devPath,
@@ -292,7 +292,7 @@ class Drive(core.Base):
         self.scratch_disk = None
         self.managed_reservation = False
 
-        super(Drive, self).__init__(log, **kwargs)
+        super().__init__(log, **kwargs)
 
         if not hasattr(self, 'vm_custom'):
             self.vm_custom = {}
@@ -416,7 +416,7 @@ class Drive(core.Base):
         capacity is the maximum size of the volume. It can be discovered using
         libvirt.virDomain.blockInfo() or qemuimg.info().
         """
-        nextSize = utils.round(curSize + self.volExtensionChunk, MiB)
+        nextSize = utils.round_up(curSize + self.volExtensionChunk, MiB)
         return min(nextSize, self.getMaxVolumeSize(capacity))
 
     def getMaxVolumeSize(self, capacity):
@@ -426,7 +426,7 @@ class Drive(core.Base):
         data. The actual lv size may be larger due to rounding to next lvm
         extent.
         """
-        return utils.round(capacity * self.VOLWM_COW_OVERHEAD, MiB)
+        return utils.round_up(capacity * self.VOLWM_COW_OVERHEAD, MiB)
 
     @property
     def chunked(self):
@@ -643,13 +643,13 @@ class Drive(core.Base):
 
     @classmethod
     def get_identifying_attrs(cls, dev_elem):
-        return dict(
-            devtype=core.dev_class_from_dev_elem(dev_elem),
+        return {
+            "devtype": core.dev_class_from_dev_elem(dev_elem),
             **core.get_xml_elem(dev_elem, 'name', 'target', 'dev'),
-        )
+        }
 
     def config(self):
-        return compat.drive_config(super(Drive, self).config(), self)
+        return compat.drive_config(super().config(), self)
 
     def getXML(self):
         """
@@ -700,8 +700,7 @@ class Drive(core.Base):
         return diskelem
 
     def get_extra_xmls(self):
-        for elem in self.getLeasesXML():
-            yield elem
+        yield from self.getLeasesXML()
 
     def getReplicaXML(self):
         disk = vmxml.Element(
@@ -840,7 +839,7 @@ class Drive(core.Base):
             else:
                 if os.path.realpath(vol['path']) == os.path.realpath(vol_path):
                     return vol['volumeID']
-        raise LookupError("Unable to find VolumeID for path '%s'", vol_path)
+        raise LookupError("Unable to find VolumeID for path '%s'" % vol_path)
 
     def parse_volume_chain(self, disk):
         """
@@ -1193,7 +1192,7 @@ def _getSourceXML(drive):
         if drive["device"] == 'cdrom' or drive["device"] == 'floppy':
             source.setAttrs(startupPolicy='optional')
     else:
-        raise RuntimeError("Unsupported diskType %r", drive["diskType"])
+        raise RuntimeError("Unsupported diskType %r" % drive["diskType"])
 
     if needs_seclabel:
         disable_dynamic_ownership(source)
@@ -1250,9 +1249,9 @@ def _get_drive_identification(dom):
     source = vmxml.find_first(dom, 'source', None)
     if source is not None:
         devPath = (
-            vmxml.attr(source, 'file')
-            or vmxml.attr(source, 'dev')
-            or vmxml.attr(source, 'name')
+            vmxml.get_attr(source, 'file')
+            or vmxml.get_attr(source, 'dev')
+            or vmxml.get_attr(source, 'name')
         )
     else:
         devPath = ''

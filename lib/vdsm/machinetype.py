@@ -5,6 +5,7 @@ import itertools
 import libvirt
 import logging
 import xml.etree.ElementTree as ET
+import enum
 
 from vdsm.common import cache
 from vdsm.common import cpuarch
@@ -12,7 +13,7 @@ from vdsm.common import libvirtconnection
 from vdsm.common.config import config
 
 
-class _CpuMode:
+class _CpuMode(enum.Enum):
     HOST_MODEL = 'host-model'
     CUSTOM = 'custom'
 
@@ -100,7 +101,7 @@ def domain_cpu_models(conn, arch, cpu_mode):
     xmldomcaps = _get_domain_capabilities(conn, arch)
     if xmldomcaps is None:
         logging.error(
-            'Error while getting CPU models: ' 'no domain capabilities found'
+            'Error while getting CPU models: no domain capabilities found'
         )
         return {}
 
@@ -112,7 +113,7 @@ def domain_cpu_models(conn, arch, cpu_mode):
         )
         return {}
 
-    dom_models = dict()
+    dom_models = {}
     for mode in cpucaps.findall('mode'):
         if mode.get('name') == cpu_mode and mode.get('supported') == 'yes':
             for model in mode.findall('model'):
@@ -172,7 +173,7 @@ def cpu_features():
     xmldomcaps = _get_domain_capabilities(c, arch)
     if xmldomcaps is None:
         logging.error(
-            'Error while getting CPU features: ' 'no domain capabilities found'
+            'Error while getting CPU features: no domain capabilities found'
         )
         return []
 
@@ -234,7 +235,7 @@ def _emulated_machines_from_caps_domain(arch, caps):
     )
     if domain_tag is None:
         logging.error(
-            'Error while looking for kvm domain (%s) ' 'libvirt capabilities',
+            'Error while looking for kvm domain (%s) libvirt capabilities',
             arch,
         )
         return []

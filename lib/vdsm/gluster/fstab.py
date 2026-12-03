@@ -11,11 +11,11 @@ from . import safeWrite
 
 log = logging.getLogger("Gluster")
 FstabRecord = namedtuple(
-    "FstabRecord", "device, mountPoint, fsType, " "mntOpts, fsDump, fsPass"
+    "FstabRecord", "device, mountPoint, fsType, mntOpts, fsDump, fsPass"
 )
 
 
-class FsTab(object):
+class FsTab:
     def __init__(self, fileName="/etc/fstab"):
         self.fileName = fileName
 
@@ -47,7 +47,7 @@ class FsTab(object):
     def _exists(self, device):
         uuid = "UUID=%s" % (self._getFsUuid(device))
         for dev in self._list():
-            if device == dev.device or uuid == dev.device:
+            if dev.device in (device, uuid):
                 return True
         return False
 
@@ -56,15 +56,17 @@ class FsTab(object):
         device,
         mountPoint,
         fsType,
-        mntOpts=['defaults'],
+        mntOpts=None,
         fsDump=0,
         fsPass=0,
     ):
+        if mntOpts is None:
+            mntOpts = ['defaults']
         if self._exists(device):
             raise ge.GlusterHostStorageDeviceFsTabFoundException(device)
         uuid = self._getFsUuid(device)
         if not uuid:
-            log.warn("UUID not found for device %s" % device)
+            log.warning("UUID not found for device %s", device)
         content = open(self.fileName).read()
         content += "%s%s\t%s\t%s\t%s\t%s\t%s\n" % (
             '' if content.endswith('\n') else '\n',

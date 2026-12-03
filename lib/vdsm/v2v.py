@@ -151,7 +151,7 @@ class InvalidInputError(ClientError):
     '''Invalid input received'''
 
 
-def get_external_vms(uri, username, password, vm_names=None):
+def get_external_vms(uri, username, passwd, vm_names=None):
     if vm_names is not None:
         if not vm_names:
             vm_names = None
@@ -160,7 +160,7 @@ def get_external_vms(uri, username, password, vm_names=None):
 
     try:
         conn = libvirtconnection.open_connection(
-            uri=uri, username=username, passwd=password
+            uri=uri, username=username, passwd=passwd
         )
     except libvirt.libvirtError as e:
         logging.exception('error connecting to hypervisor')
@@ -181,10 +181,10 @@ def get_external_vms(uri, username, password, vm_names=None):
         return {'status': doneCode, 'vmList': vms}
 
 
-def get_external_vm_names(uri, username, password):
+def get_external_vm_names(uri, username, passwd):
     try:
         conn = libvirtconnection.open_connection(
-            uri=uri, username=username, passwd=password
+            uri=uri, username=username, passwd=passwd
         )
     except libvirt.libvirtError as e:
         logging.exception('error connecting to hypervisor')
@@ -195,20 +195,20 @@ def get_external_vm_names(uri, username, password):
         return response.success(vmNames=vms)
 
 
-def convert_external_vm(uri, username, password, vminfo, job_id, irs):
+def convert_external_vm(uri, username, passwd, vminfo, job_id, irs):
     if uri.startswith(_XEN_SSH_PROTOCOL):
         command = XenCommand(uri, vminfo, job_id, irs)
     elif uri.startswith(_VMWARE_PROTOCOL):
-        command = LibvirtCommand(uri, username, password, vminfo, job_id, irs)
+        command = LibvirtCommand(uri, username, passwd, vminfo, job_id, irs)
     elif uri.startswith(_KVM_PROTOCOL):
         if ovirt_imageio is None:
             raise V2VError(
                 'Unsupported protocol KVM, ovirt_imageio '
                 'package is needed for importing KVM images'
             )
-        command = KVMCommand(uri, username, password, vminfo, job_id, irs)
+        command = KVMCommand(uri, username, passwd, vminfo, job_id, irs)
     else:
-        raise ClientError('Unknown protocol for Libvirt uri: %s', uri)
+        raise ClientError('Unknown protocol for Libvirt uri: %s' % uri)
     job = ImportVm(job_id, command)
     job.start()
     _add_job(job_id, job)
@@ -331,7 +331,7 @@ def _read_ovf(job_id):
         raise NoSuchOvf("No such ovf %r" % file_name)
 
 
-class SSHAgent(object):
+class SSHAgent:
     """
     virt-v2v uses ssh-agent for importing xen vms from libvirt,
     after virt-v2v log in to the machine it needs to copy its disks
@@ -379,8 +379,10 @@ class SSHAgent(object):
         rc, out, err = execCmd([_SSH_ADD.cmd, '-d'], env=self._auth)
         if rc != 0:
             logging.error(
-                'Error deleting ssh-add, exit code: %r'
-                ', out: %r, err: %r' % (rc, out, err)
+                'Error deleting ssh-add, exit code: %r, out: %r, err: %r',
+                rc,
+                out,
+                err,
             )
 
         self._kill_agent()
@@ -392,7 +394,11 @@ class SSHAgent(object):
         if rc != 0:
             logging.error(
                 'Error killing ssh-agent (PID=%r), exit code: %r'
-                ', out: %r, err: %r' % (self._agent_pid, rc, out, err)
+                ', out: %r, err: %r',
+                self._agent_pid,
+                rc,
+                out,
+                err,
             )
 
     @property
@@ -400,7 +406,7 @@ class SSHAgent(object):
         return self._auth
 
 
-class V2VCommand(object):
+class V2VCommand:
     def __init__(self, vminfo, vmid, irs):
         self._vminfo = vminfo
         self._vmid = vmid
@@ -413,7 +419,7 @@ class V2VCommand(object):
         if 'qcow2_compat' in vminfo:
             qcow2_compat = vminfo['qcow2_compat']
             if qcow2_compat not in _QCOW2_COMPAT_SUPPORTED:
-                logging.error('Invalid QCOW2 compat version %r' % qcow2_compat)
+                logging.error('Invalid QCOW2 compat version %r', qcow2_compat)
                 raise ValueError(
                     'Invalid QCOW2 compat version %r' % qcow2_compat
                 )
@@ -425,7 +431,7 @@ class V2VCommand(object):
                 # Note: qcow2 is only a suggestion from the engine
                 # if virt-v2v doesn't support it we fall back to default
                 logging.info(
-                    'virt-v2v not supporting qcow2 compat version: ' '%r',
+                    'virt-v2v not supporting qcow2 compat version: %r',
                     qcow2_compat,
                 )
 
@@ -488,7 +494,7 @@ class V2VCommand(object):
     def _prepare_volumes(self):
         if len(self._vminfo['disks']) < 1:
             raise InvalidInputError(
-                'Job %r cannot import vm with no disk', self._vmid
+                'Job %r cannot import vm with no disk' % self._vmid
             )
 
         for disk in self._vminfo['disks']:
@@ -590,11 +596,11 @@ class V2VCommand(object):
 
 
 class LibvirtCommand(V2VCommand):
-    def __init__(self, uri, username, password, vminfo, vmid, irs):
-        super(LibvirtCommand, self).__init__(vminfo, vmid, irs)
+    def __init__(self, uri, username, passwd, vminfo, vmid, irs):
+        super().__init__(vminfo, vmid, irs)
         self._uri = uri
         self._username = username
-        self._password = password
+        self._password = passwd
 
     def _command(self):
         cmd = self._base_command
@@ -637,7 +643,7 @@ class LibvirtCommand(V2VCommand):
 
 class OvaCommand(V2VCommand):
     def __init__(self, ova_path, vminfo, vmid, irs):
-        super(OvaCommand, self).__init__(vminfo, vmid, irs)
+        super().__init__(vminfo, vmid, irs)
         self._ova_path = ova_path
 
     def _command(self):
@@ -685,7 +691,7 @@ class XenCommand(V2VCommand):
     """
 
     def __init__(self, uri, vminfo, job_id, irs):
-        super(XenCommand, self).__init__(vminfo, job_id, irs)
+        super().__init__(vminfo, job_id, irs)
         self._uri = uri
         self._ssh_agent = SSHAgent()
 
@@ -726,17 +732,17 @@ class XenCommand(V2VCommand):
             yield self._start_helper()
 
     def _environment(self):
-        env = super(XenCommand, self)._environment()
+        env = super()._environment()
         env.update(self._ssh_agent.auth)
         return env
 
 
 class KVMCommand(V2VCommand):
-    def __init__(self, uri, username, password, vminfo, vmid, irs):
-        super(KVMCommand, self).__init__(vminfo, vmid, irs)
+    def __init__(self, uri, username, passwd, vminfo, vmid, irs):
+        super().__init__(vminfo, vmid, irs)
         self._uri = uri
         self._username = username
-        self._password = password
+        self._password = passwd
 
     def _command(self):
         cmd = [
@@ -802,7 +808,7 @@ class KVMCommand(V2VCommand):
         return ret
 
 
-class PipelineProc(object):
+class PipelineProc:
 
     def __init__(self, proc1, proc2):
         self._procs = (proc1, proc2)
@@ -875,7 +881,7 @@ class PipelineProc(object):
         return True
 
 
-class ImportVm(object):
+class ImportVm:
 
     def __init__(self, job_id, command):
         self._id = job_id
@@ -1024,7 +1030,7 @@ class ImportVm(object):
                 self._proc.wait()
 
 
-class OutputParser(object):
+class OutputParser:
     COPY_DISK_RE = re.compile(br'.*(Copying disk (\d+)/(\d+)).*')
     DISK_PROGRESS_RE = re.compile(br'\s+\((\d+).*|.+ (\d+)% \[[*-]+\]')
 
@@ -1096,8 +1102,7 @@ def _mem_to_mib(size, unit):
 
 def _list_domains(conn):
     try:
-        for vm in conn.listAllDomains():
-            yield vm
+        yield from conn.listAllDomains()
     # TODO: use only the new API (no need to fall back to listDefinedDomains)
     #       when supported in Xen under RHEL 5.x
     except libvirt.libvirtError as e:
@@ -1108,16 +1113,16 @@ def _list_domains(conn):
         for name in conn.listDefinedDomains():
             try:
                 vm = conn.lookupByName(name)
-            except libvirt.libvirtError as e:
-                logging.error("Error looking up vm %r: %s", name, e)
+            except libvirt.libvirtError as le:
+                logging.error("Error looking up vm %r: %s", name, le)
             else:
                 seen.add(name)
                 yield vm
         for domainId in conn.listDomainsID():
             try:
                 vm = conn.lookupByID(domainId)
-            except libvirt.libvirtError as e:
-                logging.error("Error looking up vm by id %r: %s", domainId, e)
+            except libvirt.libvirtError as le:
+                logging.error("Error looking up vm by id %r: %s", domainId, le)
             else:
                 if vm.name() not in seen:
                     yield vm
@@ -1284,12 +1289,12 @@ def _get_disk_info(conn, disk, vm):
     return {}
 
 
-def _convert_disk_format(format):
+def _convert_disk_format(disk_format):
     # TODO: move to volume format when storage/volume.py
     #       will be accessible for /lib/vdsm/v2v.py
-    if format == 'qcow2':
+    if disk_format == 'qcow2':
         return 'COW'
-    elif format == 'raw':
+    elif disk_format == 'raw':
         return 'RAW'
     raise KeyError
 
@@ -1304,7 +1309,7 @@ def _add_disks(root, params):
         disktype = disk.get('type')
         device = disk.get('device')
         if device is not None:
-            if device == 'cdrom' or device == 'floppy':
+            if device in ('cdrom', 'floppy'):
                 # Skip CD-ROM drives and floppy
                 continue
             d['type'] = device
@@ -1411,7 +1416,7 @@ def _read_ovf_from_ova(ova_path):
     elif tarfile.is_tarfile(ova_path):
         return _read_ovf_from_tar_ova(ova_path)
     raise ClientError(
-        'Unknown ova format, supported formats:' ' tar, zip or a directory'
+        'Unknown ova format, supported formats: tar, zip or a directory'
     )
 
 
@@ -1570,7 +1575,7 @@ def _add_networks_ovf_info(vm, node, ns):
             net['dev'] = dev.text
         else:
             raise V2VError(
-                'Error parsing ovf information: ' 'network element name'
+                'Error parsing ovf information: network element name'
             )
 
         model = n.find('./rasd:ResourceSubType', ns)

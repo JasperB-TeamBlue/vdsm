@@ -55,7 +55,7 @@ class OSName:
     DEBIAN = 'Debian'
 
 
-class KdumpStatus(object):
+class KdumpStatus:
     UNKNOWN = -1
     DISABLED = 0
     ENABLED = 1
@@ -201,7 +201,7 @@ def version():
     osname = _release_name()
     pretty_name = _get_pretty_name()
     try:
-        if osname == OSName.RHEVH or osname == OSName.OVIRT:
+        if osname in (OSName.RHEVH, OSName.OVIRT):
             version, release_name = _parse_node_version('/etc/default/version')
         elif osname == OSName.DEBIAN:
             version = linecache.getline('/etc/debian_version', 1).strip("\n")
@@ -220,16 +220,16 @@ def version():
     except:
         logging.error('failed to find version/release', exc_info=True)
 
-    return dict(
-        release=release_name,
-        version=version,
-        name=osname,
-        pretty_name=pretty_name,
-    )
+    return {
+        "release": release_name,
+        "version": version,
+        "name": osname,
+        "pretty_name": pretty_name,
+    }
 
 
 def selinux_status():
-    selinux = dict()
+    selinux = {}
     selinux['mode'] = str(utils.get_selinux_enforce_mode())
 
     return selinux
@@ -307,7 +307,7 @@ def package_versions():
                 deb_pkg = KEY_PACKAGES[pkg]
                 ver = cache[deb_pkg].installed.version
                 # Debian just offers a version
-                pkgs[pkg] = dict(version=ver, release="")
+                pkgs[pkg] = {"version": ver, "release": ""}
             except Exception:
                 logging.error('', exc_info=True)
 
@@ -325,7 +325,7 @@ def runtime_kernel_flags():
 
     realtime = 'RT' in ret[3]
 
-    return KernelFlags(dict(version=ver, release=rel), realtime)
+    return KernelFlags({"version": ver, "release": rel}, realtime)
 
 
 @cache.memoized
@@ -354,7 +354,7 @@ def nested_virtualization():
                     '%s nested virtualization not detected', kvm_module
                 )
 
-    logging.debug('Could not determine status of nested ' 'virtualization')
+    logging.debug('Could not determine status of nested virtualization')
     return NestedVirtualization(False, None)
 
 

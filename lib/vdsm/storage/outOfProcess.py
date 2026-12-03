@@ -43,7 +43,7 @@ def stop():
     left when a tests ends.
     """
     with _procPoolLock:
-        for name, (eol, proc) in _procPool.items():
+        for name, (_, proc) in _procPool.items():
             log.debug("Closing ioprocess %s", name)
             try:
                 proc._ioproc.close()
@@ -55,7 +55,7 @@ def stop():
 
 def cleanIdleIOProcesses(clientName):
     now = elapsed_time()
-    for name, (eol, proc) in list(_procPool.items()):
+    for name, (eol, _) in list(_procPool.items()):
         if eol < now and name != clientName:
             log.debug("Removing idle ioprocess %s", name)
             del _procPool[name]
@@ -81,7 +81,7 @@ def getProcessPool(clientName):
         return proc
 
 
-class _IOProcessGlob(object):
+class _IOProcessGlob:
     def __init__(self, iop):
         self._iop = iop
 
@@ -89,7 +89,7 @@ class _IOProcessGlob(object):
         return self._iop.glob(pattern)
 
 
-class _IOProcessFileUtils(object):
+class _IOProcessFileUtils:
     def __init__(self, iop):
         self._iop = iop
 
@@ -168,14 +168,14 @@ class _IOProcessFileUtils(object):
 
     def padToBlockSize(self, path):
         size = _IOProcessOs(self._iop).stat(path).st_size
-        newSize = utils.round(size, sc.BLOCK_SIZE_4K)
+        newSize = utils.round_up(size, sc.BLOCK_SIZE_4K)
         log.debug("Truncating file %s to %d bytes", path, newSize)
         truncateFile(self._iop, path, newSize)
 
     def validateAccess(self, targetPath, perms=(os.R_OK | os.W_OK | os.X_OK)):
         if not self._iop.access(targetPath, perms):
             log.warning(
-                "Permission denied for directory: %s with permissions:" "%s",
+                "Permission denied for directory: %s with permissions:%s",
                 targetPath,
                 perms,
             )
@@ -201,7 +201,7 @@ class _IOProcessFileUtils(object):
             raise OSError(errno.EACCES, os.strerror(errno.EACCES))
 
 
-class _IOProcessOs(object):
+class _IOProcessOs:
     def __init__(self, iop):
         self._iop = iop
         self.path = _IOProcessOs.Path(iop)
@@ -239,7 +239,7 @@ class _IOProcessOs(object):
     def unlink(self, path):
         return self._iop.unlink(path)
 
-    class Path(object):
+    class Path:
         def __init__(self, iop):
             self._iop = iop
 
@@ -274,7 +274,7 @@ class _IOProcessOs(object):
             return self._iop.pathExists(path, False)
 
 
-class _IOProcessUtils(object):
+class _IOProcessUtils:
     def __init__(self, iop):
         self._iop = iop
 

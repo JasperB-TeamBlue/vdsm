@@ -40,7 +40,7 @@ SPM_ID_FREE = -1
 LVER_INVALID = -1
 
 
-class DisconnectedPool(object):
+class DisconnectedPool:
     """
     Dummy storage pool used when we are not connected to a storage pool.
 
@@ -67,7 +67,7 @@ class DisconnectedPool(object):
 
 
 @secured
-class StoragePool(object):
+class StoragePool:
     '''
     StoragePool object should be relatively cheap to construct. It should defer
     any heavy lifting activities until the time it is really needed.
@@ -239,7 +239,7 @@ class StoragePool(object):
                                     domain, str(targetDomVersion)
                                 )
                             except:
-                                self.log.warn(
+                                self.log.warning(
                                     "Could not upgrade domain `%s`",
                                     sdUUID,
                                     exc_info=True,
@@ -330,8 +330,11 @@ class StoragePool(object):
                 if int(oldlver) != int(prevLVER) or int(oldid) != int(prevID):
                     self.log.info(
                         "expected previd:%s lver:%s got request for "
-                        "previd:%s lver:%s"
-                        % (oldid, oldlver, prevID, prevLVER)
+                        "previd:%s lver:%s",
+                        oldid,
+                        oldlver,
+                        prevID,
+                        prevLVER,
                     )
 
             self.spmRole = SPM_CONTEND
@@ -347,10 +350,10 @@ class StoragePool(object):
             self.log.debug("spm lock acquired successfully")
 
             try:
-                self.lver = int(oldlver) + 1
+                lver = int(oldlver) + 1
 
                 self._backend.setSpmStatus(
-                    self.lver, self.id, __securityOverride=True
+                    lver, self.id, __securityOverride=True
                 )
 
                 # Upgrade the master domain now if needed
@@ -360,7 +363,7 @@ class StoragePool(object):
 
                 self.masterDomain.mountMaster()
                 self.masterDomain.createMasterTree()
-                self.tasksDir = os.path.join(
+                tasksDir = os.path.join(
                     self.poolPath,
                     sc.POOL_MASTER_DOMAIN,
                     sd.MASTER_FS_DIR,
@@ -377,7 +380,7 @@ class StoragePool(object):
                         "Backup domain validation failed", exc_info=True
                     )
 
-                self.taskMng.loadDumpedTasks(self.tasksDir)
+                self.taskMng.loadDumpedTasks(tasksDir)
 
                 self.spmRole = SPM_ACQUIRED
 
@@ -411,7 +414,7 @@ class StoragePool(object):
                         ),
                     )
                     self.log.debug(
-                        "SPM mailbox ready for pool %s on master " "domain %s",
+                        "SPM mailbox ready for pool %s on master domain %s",
                         self.spUUID,
                         self.masterDomain.sdUUID,
                     )
@@ -426,7 +429,7 @@ class StoragePool(object):
 
             except Exception as e:
                 self.log.error("Unexpected error", exc_info=True)
-                self.log.error("failed: %s" % str(e))
+                self.log.error("failed: %s", str(e))
                 # __securityOverride is added by the @secured decorator
                 # pylint: disable=unexpected-keyword-arg
                 self.stopSpm(force=True, __securityOverride=True)
@@ -583,7 +586,7 @@ class StoragePool(object):
                 eventInterval=config.getfloat("mailbox", "events_interval"),
             )
             self.log.debug(
-                "HSM mailbox ready for pool %s on master " "domain %s",
+                "HSM mailbox ready for pool %s on master domain %s",
                 self.spUUID,
                 self.masterDomain.sdUUID,
             )
@@ -778,8 +781,11 @@ class StoragePool(object):
         """
         self.log.info(
             "Connect host #%s to the storage pool %s with master "
-            "domain: %s (ver = %s)"
-            % (hostID, self.spUUID, msdUUID, masterVersion)
+            "domain: %s (ver = %s)",
+            hostID,
+            self.spUUID,
+            msdUUID,
+            masterVersion,
         )
 
         self.id = hostID
@@ -1208,7 +1214,7 @@ class StoragePool(object):
         self.updateMonitoringThreads()
 
     def forcedDetachSD(self, sdUUID):
-        self.log.warn("Force detaching domain `%s`", sdUUID)
+        self.log.warning("Force detaching domain `%s`", sdUUID)
         domains = self.getDomains()
 
         if sdUUID not in domains:
@@ -1384,7 +1390,7 @@ class StoragePool(object):
             dom = sdCache.produce(sdUUID)
         except (se.StorageException, AttributeError):
             # AttributeError: Unreloadable blockSD
-            self.log.warn(
+            self.log.warning(
                 "deactivating missing domain %s", sdUUID, exc_info=True
             )
             if newMsdUUID != sd.BLANK_UUID:
@@ -1419,7 +1425,7 @@ class StoragePool(object):
                         m.umount()
                     except mount.MountError:
                         self.log.error(
-                            "Can't umount masterDir %s for domain " "%s",
+                            "Can't umount masterDir %s for domain %s",
                             masterDir,
                             dom,
                         )
@@ -1465,7 +1471,7 @@ class StoragePool(object):
         else:
             if currentLinkTarget == linkTarget:
                 self.log.debug(
-                    'link already present skipping creation ' 'for %s',
+                    'link already present skipping creation for %s',
                     linkName,
                 )
                 return  # Nothing to do
@@ -1569,15 +1575,15 @@ class StoragePool(object):
                 os.remove(oldie)
             except OSError as e:
                 if e.errno != errno.ENOENT:
-                    self.log.warn(
+                    self.log.warning(
                         "Could not clean all trash from the pool dom"
                         " `%s` (%s)",
                         oldie,
                         e,
                     )
             except Exception as e:
-                self.log.warn(
-                    "Could not clean all trash from the pool dom" " `%s` (%s)",
+                self.log.warning(
+                    "Could not clean all trash from the pool dom `%s` (%s)",
                     oldie,
                     e,
                 )
@@ -1734,7 +1740,7 @@ class StoragePool(object):
             try:
                 dom = sdCache.produce(item)
             except se.StorageDomainDoesNotExist:
-                self.log.warn("Storage domain %s does not exist", item)
+                self.log.warning("Storage domain %s does not exist", item)
                 continue
 
             if dom.isISO():
@@ -1757,7 +1763,7 @@ class StoragePool(object):
 
         if not domain.isMaster():
             self.log.error(
-                "Requested master domain %s is not a master domain " "at all",
+                "Requested master domain %s is not a master domain at all",
                 msdUUID,
             )
             raise se.StoragePoolWrongMaster(self.spUUID, msdUUID)
@@ -1765,7 +1771,7 @@ class StoragePool(object):
         pools = domain.getPools()
         if self.spUUID not in pools:
             self.log.error(
-                "Requested master domain %s does not belong to pool" " %s",
+                "Requested master domain %s does not belong to pool %s",
                 msdUUID,
                 self.spUUID,
             )
@@ -1918,7 +1924,7 @@ class StoragePool(object):
                 discard,
             )
 
-        return dict(uuid=dstUUID)
+        return {"uuid": dstUUID}
 
     def moveImage(
         self,
@@ -2115,7 +2121,7 @@ class StoragePool(object):
         with rm.acquireResource(img_ns, imgUUID, rm.EXCLUSIVE):
             img = image.Image(self.poolPath)
             chain = img.reconcileVolumeChain(sdUUID, imgUUID, leafVolUUID)
-        return dict(volumes=chain)
+        return {"volumes": chain}
 
     def prepareMerge(self, subchainInfo):
         """
@@ -2199,8 +2205,7 @@ class StoragePool(object):
         :rtype: dict
         """
         img_ns = rm.getNamespace(sc.IMAGE_NAMESPACE, sdUUID)
-
-        if imgUUID != srcImgUUID and srcImgUUID != sc.BLANK_UUID:
+        if srcImgUUID not in (imgUUID, sc.BLANK_UUID):
             srcDom = sdCache.produce(sdUUID)
             srcVol = srcDom.produceVolume(srcImgUUID, srcVolUUID)
 
@@ -2209,7 +2214,7 @@ class StoragePool(object):
                     with rm.acquireResource(img_ns, srcImgUUID, rm.EXCLUSIVE):
 
                         self.log.debug(
-                            "volume %s is not shared. " "Setting it as shared",
+                            "volume %s is not shared. Setting it as shared",
                             srcVolUUID,
                         )
                         srcVol.setShared()
@@ -2234,7 +2239,7 @@ class StoragePool(object):
                 bitmap=bitmap,
             )
 
-        return dict(uuid=newVolUUID)
+        return {"uuid": newVolUUID}
 
     def deleteVolume(self, sdUUID, imgUUID, volumes, postZero, force, discard):
         """

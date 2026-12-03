@@ -7,7 +7,7 @@ import logging
 from vdsm import utils
 from vdsm.common import fileutils
 from vdsm.common.marks import deprecated
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.common.units import MiB
 from vdsm.config import config
 from vdsm.storage import blockdev
@@ -299,7 +299,7 @@ class BlockVolumeManifest(volume.VolumeManifest):
     @classmethod
     def newVolumeLease(cls, metaId, sdUUID, volUUID):
         cls.log.debug(
-            "Initializing volume lease volUUID=%s sdUUID=%s, " "metaId=%s",
+            "Initializing volume lease volUUID=%s sdUUID=%s, metaId=%s",
             volUUID,
             sdUUID,
             metaId,
@@ -342,7 +342,7 @@ class BlockVolumeManifest(volume.VolumeManifest):
         """
         if initial_size and vol_format == sc.RAW_FORMAT:
             log.error(
-                "Initial size is not supported for raw preallocated " "volumes"
+                "Initial size is not supported for raw preallocated volumes"
             )
             raise se.InvalidParameterException("initial size", initial_size)
 
@@ -403,7 +403,7 @@ class BlockVolumeManifest(volume.VolumeManifest):
         If justme is false, the entire COW chain should be torn down.
         """
         cls.log.info(
-            "Tearing down volume %s/%s justme %s" % (sdUUID, volUUID, justme)
+            "Tearing down volume %s/%s justme %s", sdUUID, volUUID, justme
         )
         lvmActivationNamespace = rm.getNamespace(
             sc.LVM_ACTIVATION_NAMESPACE, sdUUID
@@ -417,9 +417,11 @@ class BlockVolumeManifest(volume.VolumeManifest):
                 # we will failure to get the parent volume.
                 # We can live with it and still succeed in volume's teardown.
                 pvolUUID = sc.BLANK_UUID
-                cls.log.warn(
-                    "Failure to get parent of volume %s/%s (%s)"
-                    % (sdUUID, volUUID, e)
+                cls.log.warning(
+                    "Failure to get parent of volume %s/%s (%s)",
+                    sdUUID,
+                    volUUID,
+                    e,
                 )
 
             if pvolUUID != sc.BLANK_UUID:
@@ -451,7 +453,7 @@ class BlockVolumeManifest(volume.VolumeManifest):
 
         # Align to align_size (lvm extent size) so callers can compare optimal
         # size with the actual size of the logical volume.
-        optimal_size = utils.round(optimal_size, cls.align_size)
+        optimal_size = utils.round_up(optimal_size, cls.align_size)
 
         # Limit by maximum size.
         max_size = cls.max_size(capacity, sc.COW_FORMAT)
@@ -500,7 +502,7 @@ class BlockVolume(volume.Volume):
     @classmethod
     def halfbakedVolumeRollback(cls, taskObj, sdUUID, volUUID, volPath):
         cls.log.info(
-            "sdUUID=%s volUUID=%s volPath=%s" % (sdUUID, volUUID, volPath)
+            "sdUUID=%s volUUID=%s volPath=%s", sdUUID, volUUID, volPath
         )
         try:
             # Fix me: assert resource lock.
@@ -553,7 +555,7 @@ class BlockVolume(volume.Volume):
         lv_size = cls.calculate_volume_alloc_size(
             preallocate, volFormat, capacity, initial_size
         )
-        lv_size_mb = utils.round(lv_size, MiB) // MiB
+        lv_size_mb = utils.round_up(lv_size, MiB) // MiB
 
         lvm.createLV(
             dom.sdUUID,
@@ -579,7 +581,7 @@ class BlockVolume(volume.Volume):
                 operation = qemuimg.create(
                     volPath,
                     size=capacity,
-                    format=sc.fmt2str(volFormat),
+                    disk_format=sc.fmt2str(volFormat),
                     qcow2Compat=dom.qcow2_compat(),
                 )
                 operation.run()
@@ -617,7 +619,7 @@ class BlockVolume(volume.Volume):
         try:
             lvm.deactivateLVs(dom.sdUUID, [volUUID])
         except se.CannotDeactivateLogicalVolume:
-            cls.log.warn(
+            cls.log.warning(
                 "Cannot deactivate new created volume %s/%s",
                 dom.sdUUID,
                 volUUID,
@@ -696,7 +698,7 @@ class BlockVolume(volume.Volume):
             )
             try:
                 if postZero:
-                    blockdev.zero(vol_path, task=vars.task)
+                    blockdev.zero(vol_path, task=thread_vars.task)
 
                 if discard:
                     blockdev.discard(vol_path)
@@ -764,7 +766,7 @@ class BlockVolume(volume.Volume):
         'new_size' - new size in bytes
         """
         self.log.info(
-            "Request to extend LV %s of image %s in VG %s with " "size = %s",
+            "Request to extend LV %s of image %s in VG %s with size = %s",
             self.volUUID,
             self.imgUUID,
             self.sdUUID,
@@ -772,7 +774,7 @@ class BlockVolume(volume.Volume):
         )
         # we should return: Success/Failure
         # Backend APIs:
-        sizemb = utils.round(new_size, MiB) // MiB
+        sizemb = utils.round_up(new_size, MiB) // MiB
         lvm.extendLV(self.sdUUID, self.volUUID, sizemb)
 
     def reduce(self, new_size, allowActive=False):
@@ -792,7 +794,7 @@ class BlockVolume(volume.Volume):
             new_size,
             allowActive,
         )
-        sizemb = utils.round(new_size, MiB) // MiB
+        sizemb = utils.round_up(new_size, MiB) // MiB
         lvm.reduceLV(self.sdUUID, self.volUUID, sizemb, force=allowActive)
 
     def getDevPath(self):
@@ -828,7 +830,7 @@ class BlockVolume(volume.Volume):
         # Since this method relies on lvm.extendLV (lvextend) when the
         # requested size is equal or smaller than the current size, the
         # request is siliently ignored.
-        new_capacity_mb = utils.round(new_capacity, MiB) // MiB
+        new_capacity_mb = utils.round_up(new_capacity, MiB) // MiB
         lvm.extendLV(self.sdUUID, self.volUUID, new_capacity_mb)
 
 
@@ -845,12 +847,11 @@ def getVolumeTag(sdUUID, volUUID, tagPrefix):
     for tag in tags:
         if tag.startswith(tagPrefix):
             return tag[len(tagPrefix) :]
-    else:
-        log.error(
-            "Missing tag %s in volume: %s/%s. tags: %s",
-            tagPrefix,
-            sdUUID,
-            volUUID,
-            tags,
-        )
-        raise se.MissingTagOnLogicalVolume(volUUID, tagPrefix)
+    log.error(
+        "Missing tag %s in volume: %s/%s. tags: %s",
+        tagPrefix,
+        sdUUID,
+        volUUID,
+        tags,
+    )
+    raise se.MissingTagOnLogicalVolume(volUUID, tagPrefix)

@@ -25,7 +25,7 @@ from vdsm.common import exception
 from vdsm.common import function
 from vdsm.common import supervdsm
 from vdsm.common.marks import deprecated
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.common.time import monotonic_time
 from vdsm.common.units import MiB, GiB
 from vdsm.config import config
@@ -108,7 +108,7 @@ def public(f):
     return dispatcher.exported(logged(f))
 
 
-class HSM(object):
+class HSM:
     """
     This is the HSM class. It controls all the stuff relate to the Host.
     Further more it doesn't change any pool metadata.
@@ -226,7 +226,9 @@ class HSM(object):
             # misc.walk, this sync call won't delay hsm initialization.
             self.__cleanStorageRepository()
         except Exception:
-            self.log.warn("Failed to clean Storage Repository.", exc_info=True)
+            self.log.warning(
+                "Failed to clean Storage Repository.", exc_info=True
+            )
 
         monitorInterval = config.getint('irs', 'sd_health_check_delay')
         self.mpathhealth_monitor = mpathhealth.Monitor(monitorInterval)
@@ -260,7 +262,9 @@ class HSM(object):
         self.domainMonitor.onDomainStateChange.register(callbackFunc)
 
     def _hsmSchedule(self, name, func, *args):
-        self.taskMng.scheduleJob("hsm", None, vars.task, name, func, *args)
+        self.taskMng.scheduleJob(
+            "hsm", None, thread_vars.task, name, func, *args
+        )
 
     def __cleanStorageRepository(self):
         """
@@ -268,7 +272,7 @@ class HSM(object):
         """
 
         self.log.debug(
-            "Started cleaning storage " "repository at '%s'",
+            "Started cleaning storage repository at '%s'",
             sc.REPO_DATA_CENTER,
         )
 
@@ -334,8 +338,8 @@ class HSM(object):
                 try:
                     os.unlink(os.path.join(base, fullPath))
                 except Exception:
-                    self.log.warn(
-                        "Cold not delete file " "'%s'", fullPath, exc_info=True
+                    self.log.warning(
+                        "Could not delete file '%s'", fullPath, exc_info=True
                     )
 
         for directory in rmDirList:
@@ -348,14 +352,14 @@ class HSM(object):
                     self.log.info("Removing directory %r", directory)
                     os.rmdir(directory)
             except Exception:
-                self.log.warn(
-                    "Cold not delete directory " "'%s'",
+                self.log.warning(
+                    "Cold not delete directory '%s'",
                     directory,
                     exc_info=True,
                 )
 
         self.log.debug(
-            "Finished cleaning storage " "repository at '%s'",
+            "Finished cleaning storage repository at '%s'",
             sc.REPO_DATA_CENTER,
         )
 
@@ -364,9 +368,9 @@ class HSM(object):
         """
         Get a list of all the connected storage pools.
         """
-        vars.task.setDefaultException(se.StoragePoolActionError())
+        thread_vars.task.setDefaultException(se.StoragePoolActionError())
         pools = [self._pool.spUUID] if self._pool.is_connected() else []
-        return dict(poollist=pools)
+        return {"poollist": pools}
 
     @public
     def spmStart(
@@ -394,7 +398,7 @@ class HSM(object):
         :rtype: UUID
         """
 
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.SpmStartError(
                 "spUUID=%s, prevID=%s, prevLVER=%s, maxHostID=%s, "
                 "domVersion=%s"
@@ -417,7 +421,7 @@ class HSM(object):
         except se.IsSpm as e:
             raise exception.expected(e)
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
         # We should actually just return true if we are SPM after lock,
         # but seeing as it would break the API with Engine,
@@ -446,8 +450,8 @@ class HSM(object):
                  if there are tasks running for this pool.
 
         """
-        vars.task.setDefaultException(se.SpmStopError(spUUID))
-        vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.setDefaultException(se.SpmStopError(spUUID))
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
 
         pool = self.getPool(spUUID)
         pool.stopSpm()
@@ -483,7 +487,7 @@ class HSM(object):
             self.log.error("Non existent or invalid MD key", exc_info=True)
             raise se.StorageDomainMasterError("Version or spm id invalid")
 
-        return dict(spm_st=status)
+        return {"spm_st": status}
 
     @public
     def extendVolume(self, sdUUID, spUUID, imgUUID, volumeUUID, size):
@@ -506,7 +510,7 @@ class HSM(object):
                      how much to increase)
         :type size: number (anything parsable by int(size))
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.VolumeExtendingError(
                 "spUUID=%s, sdUUID=%s, volumeUUID=%s, size=%s"
                 % (spUUID, sdUUID, volumeUUID, size)
@@ -514,7 +518,7 @@ class HSM(object):
         )
         size = misc.validateN(size, "size")
         # ExtendVolume expects size in MiB.
-        size_mb = utils.round(size, MiB) // MiB
+        size_mb = utils.round_up(size, MiB) // MiB
 
         pool = self.getPool(spUUID)
         # TODO: extendVolume should use bytes, not MiB.
@@ -542,10 +546,10 @@ class HSM(object):
             "spUUID=%s, sdUUID=%s, imgUUID=%s, volUUID=%s, "
             "allowActive=%s" % (spUUID, sdUUID, imgUUID, volUUID, allowActive)
         )
-        vars.task.setDefaultException(se.StorageException(msg))
+        thread_vars.task.setDefaultException(se.StorageException(msg))
         pool = self.getPool(spUUID)
         sdCache.produce(sdUUID)
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         self._spmSchedule(
             spUUID,
             "reduceVolume",
@@ -560,8 +564,8 @@ class HSM(object):
     def extendVolumeSize(self, spUUID, sdUUID, imgUUID, volUUID, newSize):
         pool = self.getPool(spUUID)
         new_capacity = misc.validateN(newSize, "newSize")
-        new_capacity = utils.round(new_capacity, sc.BLOCK_SIZE_4K)
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        new_capacity = utils.round_up(new_capacity, sc.BLOCK_SIZE_4K)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         self._spmSchedule(
             spUUID,
             "extendVolumeSize",
@@ -592,7 +596,7 @@ class HSM(object):
         if volFormat != sc.COW_FORMAT:
             # This method is used only with COW volumes (see docstring),
             # for RAW volumes we just return the volume size.
-            return dict(size=str(volToExtend.getVolumeSize()))
+            return {"size": str(volToExtend.getVolumeSize())}
 
         qemuImgFormat = sc.fmt2str(sc.COW_FORMAT)
 
@@ -617,7 +621,7 @@ class HSM(object):
 
         volToExtend.setCapacity(virtual_size)
 
-        return dict(size=str(virtual_size))
+        return {"size": str(virtual_size)}
 
     @public
     def extendStorageDomain(self, sdUUID, spUUID, guids, force=False):
@@ -634,13 +638,13 @@ class HSM(object):
         :param guids: The list of device guids you want to extend the VG to.
         :type guids: list of device guids. ``[guid1, guid2]``.
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, devlist=%s" % (sdUUID, guids)
             )
         )
 
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         # We need to let the domain to extend itself
         pool = self.getPool(spUUID)
         dmDevs = tuple(
@@ -663,16 +667,16 @@ class HSM(object):
         :returns: dictionary with one item :size
         :rtype: dict
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError("sdUUID=%s, PV=%s" % (sdUUID, guid))
         )
 
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         pool = self.getPool(spUUID)
         pool.resizePV(sdUUID, guid)
 
         pv = lvm.getPV(guid)
-        return dict(size=str(pv.size))
+        return {"size": str(pv.size)}
 
     def _detachStorageDomainFromOldPools(self, sdUUID):
         dom = sdCache.produce(sdUUID=sdUUID)
@@ -680,7 +684,7 @@ class HSM(object):
             host_id = self._pool.id
         except se.StoragePoolNotConnected:
             host_id = dom.getReservedId()
-            self.log.warn(
+            self.log.warning(
                 "Host not connected to pool, using reserved host id: %d",
                 host_id,
             )
@@ -703,7 +707,7 @@ class HSM(object):
         This action can only be performed on regular (i.e. non master)
         domains.
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, spUUID=%s" % (sdUUID, spUUID)
             )
@@ -712,7 +716,7 @@ class HSM(object):
         if spUUID == sd.BLANK_UUID:
             self._detachStorageDomainFromOldPools(sdUUID)
         else:
-            vars.task.getExclusiveLock(STORAGE, spUUID)
+            thread_vars.task.getExclusiveLock(STORAGE, spUUID)
             pool = self.getPool(spUUID)
             if sdUUID == pool.masterDomain.sdUUID:
                 raise se.CannotDetachMasterStorageDomain(sdUUID)
@@ -737,15 +741,15 @@ class HSM(object):
         :param masterVersion: Obsolete (was: the version of the pool).
         :type masterVersion: int
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, spUUID=%s, msdUUID=%s, masterVersion=%s"
                 % (sdUUID, spUUID, msdUUID, masterVersion)
             )
         )
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
-        vars.task.getExclusiveLock(STORAGE, sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, sdUUID)
         pool = self.getPool(spUUID)
         pool.detachSD(sdUUID)
 
@@ -767,7 +771,7 @@ class HSM(object):
 
         """
         newSize = misc.validateN(newSize, "newSize")
-        newSize_mb = utils.round(newSize, MiB) // MiB
+        newSize_mb = utils.round_up(newSize, MiB) // MiB
         try:
             pool = self.getPool(spUUID)
         except se.StoragePoolUnknown:
@@ -786,7 +790,7 @@ class HSM(object):
             raise exception.expected(e)
 
         self.taskMng.scheduleJob(
-            "spm", pool.tasksDir, vars.task, name, func, *args
+            "spm", pool.tasksDir, thread_vars.task, name, func, *args
         )
 
     @public
@@ -842,7 +846,7 @@ class HSM(object):
             ioOpTimeoutSec=ioOpTimeoutSec,
             leaseRetries=leaseRetries,
         )
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StoragePoolCreationError(
                 "spUUID=%s, poolName=%s, masterDom=%s, domList=%s, "
                 "masterVersion=%s, clusterlock params: (%s)"
@@ -863,9 +867,9 @@ class HSM(object):
         if len(poolName) > MAX_POOL_DESCRIPTION_SIZE:
             raise se.StoragePoolDescriptionTooLongError()
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
         for dom in sorted(domList):
-            vars.task.getExclusiveLock(STORAGE, dom)
+            thread_vars.task.getExclusiveLock(STORAGE, dom)
 
         pool = sp.StoragePool(spUUID, self.domainMonitor, self.taskMng)
         pool.setBackend(StoragePoolDiskBackend(pool))
@@ -896,7 +900,7 @@ class HSM(object):
         :raises: :exc:`storage.exception.ConnotConnectMultiplePools` when
                  storage pool is not connected to the system.
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StoragePoolConnectionError(
                 "spUUID=%s, msdUUID=%s, masterVersion=%s, hostID=%s, "
                 "domainsMap=%s"
@@ -1003,7 +1007,7 @@ class HSM(object):
             if storage pool is not connected or doesn't exist the operation
             will log and exit silently.
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StoragePoolDisconnectionError(
                 "spUUID=%s, hostID=%s" % (spUUID, hostID)
             )
@@ -1022,7 +1026,7 @@ class HSM(object):
         except se.IsSpm as e:
             raise exception.expected(e)
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
 
         return self._disconnectPool(pool, hostID, remove)
@@ -1051,7 +1055,7 @@ class HSM(object):
         :param hostID: The ID of the host managing this storage pool. ?
         :type hostID: int
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StoragePoolDestroyingError(
                 "spUUID=%s, hostID=%s" % (spUUID, hostID)
             )
@@ -1062,11 +1066,11 @@ class HSM(object):
         if not pool.id == hostID:
             raise se.HostIdMismatch(spUUID)
 
-        vars.task.getExclusiveLock(STORAGE, pool.spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, pool.spUUID)
         # Find out domain list from the pool metadata
         domList = sorted(pool.getDomains())
         for sdUUID in domList:
-            vars.task.getExclusiveLock(STORAGE, sdUUID)
+            thread_vars.task.getExclusiveLock(STORAGE, sdUUID)
 
         pool.detachAllDomains()
         return self._disconnectPool(pool, hostID, remove=True)
@@ -1088,14 +1092,14 @@ class HSM(object):
                        domain being attached.
         :type spUUID: UUID
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, spUUID=%s" % (sdUUID, spUUID)
             )
         )
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
-        vars.task.getExclusiveLock(STORAGE, sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, sdUUID)
         pool = self.getPool(spUUID)
         pool.attachSD(sdUUID)
 
@@ -1122,15 +1126,15 @@ class HSM(object):
         :param masterVersion: The version of the pool.
         :type masterVersion: int
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, spUUID=%s, msdUUID=%s, masterVersion=%s"
                 % (sdUUID, spUUID, msdUUID, masterVersion)
             )
         )
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
-        vars.task.getExclusiveLock(STORAGE, sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, sdUUID)
         pool = self.getPool(spUUID)
         pool.deactivateSD(sdUUID, msdUUID, masterVersion)
 
@@ -1151,7 +1155,7 @@ class HSM(object):
             newMasterUUID (str): The new master storage domain UUID.
             masterVersion (int): The version of the new master storage domain.
         """
-        vars.task.getExclusiveLock(STORAGE, storagepoolID)
+        thread_vars.task.getExclusiveLock(STORAGE, storagepoolID)
         pool = self.getPool(storagepoolID)
         self._spmSchedule(
             storagepoolID,
@@ -1174,14 +1178,14 @@ class HSM(object):
                        domain being activated.
         :type spUUID: UUID
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, spUUID=%s" % (sdUUID, spUUID)
             )
         )
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
-        vars.task.getExclusiveLock(STORAGE, sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, sdUUID)
         pool = self.getPool(spUUID)
         pool.activateSD(sdUUID)
 
@@ -1213,7 +1217,7 @@ class HSM(object):
         :param description: The new human readable description of the volume.
         :type description: str
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         pool = self.getPool(spUUID)
         pool.setVolumeDescription(sdUUID, imgUUID, volUUID, description)
 
@@ -1235,7 +1239,7 @@ class HSM(object):
         :param description: The legality status ot the volume.?
         :type description: ?
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
 
         pool = self.getPool(spUUID)
         pool.setVolumeLegality(sdUUID, imgUUID, volUUID, legality)
@@ -1259,12 +1263,12 @@ class HSM(object):
                        :keyword:`None` if you want something something. ?
         :type sdUUID: UUID
         """
-        vars.task.getSharedLock(STORAGE, spUUID)
+        thread_vars.task.getSharedLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
         if not sdUUID or sdUUID == sd.BLANK_UUID:
             sdUUID = pool.masterDomain.sdUUID
 
-        vars.task.getExclusiveLock(STORAGE, "vms_" + sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, "vms_" + sdUUID)
         pool.updateVM(vmList=vmList, sdUUID=sdUUID)
 
     @public
@@ -1281,13 +1285,15 @@ class HSM(object):
                        :keyword:`None` if you want something something. ?
         :type sdUUID: UUID
         """
-        vars.task.getSharedLock(STORAGE, spUUID)
+        thread_vars.task.getSharedLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
         if not sdUUID or sdUUID == sd.BLANK_UUID:
             sdUUID = pool.masterDomain.sdUUID
 
-        vars.task.getSharedLock(STORAGE, "vms_" + sdUUID)
-        vars.task.getExclusiveLock(STORAGE, "vms_%s_%s" % (vmUUID, sdUUID))
+        thread_vars.task.getSharedLock(STORAGE, "vms_" + sdUUID)
+        thread_vars.task.getExclusiveLock(
+            STORAGE, "vms_%s_%s" % (vmUUID, sdUUID)
+        )
         pool.removeVM(vmUUID=vmUUID, sdUUID=sdUUID)
 
     @public
@@ -1306,9 +1312,9 @@ class HSM(object):
         pool = self.getPool(spUUID)
         if not sdUUID or sdUUID == sd.BLANK_UUID:
             sdUUID = pool.masterDomain.sdUUID
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         vms = pool.getVmsList(sdUUID)
-        return dict(vmlist=vms)
+        return {"vmlist": vms}
 
     @public
     def getVmsInfo(self, spUUID, sdUUID, vmList=None):
@@ -1333,9 +1339,9 @@ class HSM(object):
             self.validateBackupDom(sdUUID)
         else:
             sdUUID = pool.masterDomain.sdUUID
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         vms = pool.getVmsInfo(sdUUID, vmList)
-        return dict(vmlist=vms)
+        return {"vmlist": vms}
 
     @public
     def createVolume(
@@ -1385,7 +1391,7 @@ class HSM(object):
                 bitmap,
             )
         )
-        vars.task.setDefaultException(se.VolumeCreationError(argsStr))
+        thread_vars.task.setDefaultException(se.VolumeCreationError(argsStr))
         # Validates that the pool is connected. WHY?
         pool = self.getPool(spUUID)
         dom = sdCache.produce(sdUUID=sdUUID)
@@ -1413,7 +1419,7 @@ class HSM(object):
             bitmap=bitmap,
         )
 
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         self._spmSchedule(
             spUUID,
             "createVolume",
@@ -1454,12 +1460,12 @@ class HSM(object):
             "postZero=%s, force=%s, discard=%s"
             % (sdUUID, spUUID, imgUUID, volumes, postZero, force, discard)
         )
-        vars.task.setDefaultException(se.CannotDeleteVolume(argsStr))
+        thread_vars.task.setDefaultException(se.CannotDeleteVolume(argsStr))
         # Validates that the pool is connected. WHY?
         pool = self.getPool(spUUID)
         misc.validateUUID(imgUUID, 'imgUUID')
 
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         self._spmSchedule(
             spUUID,
             "deleteVolume",
@@ -1487,15 +1493,15 @@ class HSM(object):
 
         force parameter is deprecated and not evaluated.
         """
-        # vars.task.setDefaultException(se.ChangeMeError("%s" % args))
+        # thread_vars.task.setDefaultException(se.ChangeMeError("%s" % args))
         pool = self.getPool(spUUID)
         dom = sdCache.produce(sdUUID=sdUUID)
 
         # Taking an exclusive lock on both imgUUID and sdUUID since
         # an image can exist on two SDs concurrently (e.g. during LSM flow);
         # hence, we need a unique identifier.
-        vars.task.getExclusiveLock(STORAGE, "%s_%s" % (imgUUID, sdUUID))
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, "%s_%s" % (imgUUID, sdUUID))
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         allVols = dom.getAllVolumes()
         volsByImg = sd.getVolsOfImage(allVols, imgUUID)
         if not volsByImg:
@@ -1678,7 +1684,7 @@ class HSM(object):
                 discard,
             )
         )
-        vars.task.setDefaultException(se.MoveImageError("%s" % argsStr))
+        thread_vars.task.setDefaultException(se.MoveImageError("%s" % argsStr))
         if srcDomUUID == dstDomUUID:
             raise se.InvalidParameterException(
                 "srcDom", "must be different from dstDom: %s" % argsStr
@@ -1703,7 +1709,7 @@ class HSM(object):
         domains.sort()
 
         for dom in domains:
-            vars.task.getSharedLock(STORAGE, dom)
+            thread_vars.task.getSharedLock(STORAGE, dom)
 
         self._spmSchedule(
             spUUID,
@@ -1729,7 +1735,7 @@ class HSM(object):
         sdCache.produce(sdUUID=dstSdUUID)
 
         for dom in sorted((sdUUID, dstSdUUID)):
-            vars.task.getSharedLock(STORAGE, dom)
+            thread_vars.task.getSharedLock(STORAGE, dom)
 
         pool = self.getPool(spUUID)
         self._spmSchedule(
@@ -1751,7 +1757,7 @@ class HSM(object):
         sdCache.produce(sdUUID=dstSdUUID)
 
         for dom in sorted((sdUUID, dstSdUUID)):
-            vars.task.getSharedLock(STORAGE, dom)
+            thread_vars.task.getSharedLock(STORAGE, dom)
 
         pool = self.getPool(spUUID)
         self._spmSchedule(
@@ -1905,7 +1911,9 @@ class HSM(object):
                 discard,
             )
         )
-        vars.task.setDefaultException(se.TemplateCreationError("%s" % argsStr))
+        thread_vars.task.setDefaultException(
+            se.TemplateCreationError("%s" % argsStr)
+        )
         # Validate imgUUID in case of copy inside source domain itself
         if dstSdUUID in (sdUUID, sd.BLANK_UUID):
             if srcImgUUID == dstImgUUID:
@@ -1934,7 +1942,7 @@ class HSM(object):
             domains.sort()
 
         for dom in domains:
-            vars.task.getSharedLock(STORAGE, dom)
+            thread_vars.task.getSharedLock(STORAGE, dom)
 
         self._spmSchedule(
             spUUID,
@@ -1971,7 +1979,9 @@ class HSM(object):
             volUUID,
             newChain,
         )
-        vars.task.setDefaultException(se.StorageException("%s" % argsStr))
+        thread_vars.task.setDefaultException(
+            se.StorageException("%s" % argsStr)
+        )
         sdDom = sdCache.produce(sdUUID=sdUUID)
         repoPath = os.path.join(sc.REPO_DATA_CENTER, sdDom.getPools()[0])
 
@@ -1996,10 +2006,12 @@ class HSM(object):
             imgUUID,
             leafVolUUID,
         )
-        vars.task.setDefaultException(se.StorageException("%s" % argsStr))
+        thread_vars.task.setDefaultException(
+            se.StorageException("%s" % argsStr)
+        )
         pool = self.getPool(spUUID)
         sdCache.produce(sdUUID=sdUUID)
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         return pool.reconcileVolumeChain(sdUUID, imgUUID, leafVolUUID)
 
     @public
@@ -2046,7 +2058,7 @@ class HSM(object):
             leaseRetries=leaseRetries,
         )
 
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.ReconstructMasterError(
                 "spUUID=%s, masterDom=%s, masterVersion=%s, clusterlock "
                 "params: (%s)"
@@ -2068,7 +2080,7 @@ class HSM(object):
 
         misc.validateN(hostId, 'hostId')
 
-        vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
 
         for d, status in domDict.items():
             misc.validateUUID(d)
@@ -2106,7 +2118,7 @@ class HSM(object):
                   type specified.
         :rtype: dict
         """
-        vars.task.setDefaultException(se.BlockDeviceActionError())
+        thread_vars.task.setDefaultException(se.BlockDeviceActionError())
 
         if checkStatus and not guids:
             # Engine stopped using this since 3.6, but there are other callers
@@ -2124,7 +2136,7 @@ class HSM(object):
             checkStatus=checkStatus,
             refresh=refresh,
         )
-        return dict(devList=devices)
+        return {"devList": devices}
 
     def _getDeviceList(
         self, storageType=None, guids=(), checkStatus=True, refresh=True
@@ -2198,9 +2210,8 @@ class HSM(object):
                     dev['status'] = "used"
                 else:
                     raise KeyError(
-                        "pvcreate response foresight is "
-                        "can not be determined for %s",
-                        dev,
+                        "pvcreate response foresight "
+                        "can not be determined for %s" % dev,
                     )
 
         return devices
@@ -2294,7 +2305,7 @@ class HSM(object):
             force=force,
         )
 
-        return dict(uuid=lvm.getVG(vgname).uuid)
+        return {"uuid": lvm.getVG(vgname).uuid}
 
     @deprecated
     @public
@@ -2307,7 +2318,9 @@ class HSM(object):
         :param vgUUID: The UUID of the VG you want removed.
         :type vgUUID: UUID
         """
-        vars.task.setDefaultException(se.VolumeGroupActionError("%s" % vgUUID))
+        thread_vars.task.setDefaultException(
+            se.VolumeGroupActionError("%s" % vgUUID)
+        )
         # getSharedLock(connectionsResource...)
         try:
             lvm.removeVGbyUUID(vgUUID)
@@ -2327,7 +2340,7 @@ class HSM(object):
         """
         # getSharedLock(tasksResource...)
         taskStatus = self.taskMng.getTaskStatus(taskID=taskID)
-        return dict(taskStatus=taskStatus)
+        return {"taskStatus": taskStatus}
 
     @public
     def getAllTasksStatuses(self):
@@ -2345,7 +2358,7 @@ class HSM(object):
         except securable.SecureError:
             raise exception.expected(se.SpmStatusError())
 
-        return dict(allTasksStatus=allTasksStatus)
+        return {"allTasksStatus": allTasksStatus}
 
     @public
     def getTaskInfo(self, taskID):
@@ -2363,7 +2376,7 @@ class HSM(object):
         """
         # getSharedLock(tasksResource...)
         inf = self.taskMng.getTaskInfo(taskID=taskID)
-        return dict(TaskInfo=inf)
+        return {"TaskInfo": inf}
 
     @public
     def getAllTasksInfo(self):
@@ -2384,7 +2397,7 @@ class HSM(object):
         except securable.SecureError:
             raise exception.expected(se.SpmStatusError())
 
-        return dict(allTasksInfo=allTasksInfo)
+        return {"allTasksInfo": allTasksInfo}
 
     @public
     def getAllTasks(self):
@@ -2395,7 +2408,7 @@ class HSM(object):
         :rtype: dict
         """
         ret = self.taskMng.getAllTasks()
-        return dict(tasks=ret)
+        return {"tasks": ret}
 
     @public
     def stopTask(self, taskID):
@@ -2454,8 +2467,8 @@ class HSM(object):
         :returns: file statistics for files matching pattern.
         :rtype: dict
         """
-        vars.task.setDefaultException(se.GetFileStatsError(sdUUID))
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.setDefaultException(se.GetFileStatsError(sdUUID))
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
 
         dom = sdCache.produce(sdUUID=sdUUID)
         if not dom.isISO or dom.getStorageType() not in sd.FILE_DOMAIN_TYPES:
@@ -2518,7 +2531,7 @@ class HSM(object):
             )
         else:
             uuids = tuple()
-            self.log.warn("domType %s does not support prefetch")
+            self.log.warning("domType %s does not support prefetch")
 
         self.log.debug("Found SD uuids: %s", uuids)
         findMethod = self._getSDTypeFindMethod(domType)
@@ -2544,7 +2557,7 @@ class HSM(object):
         if not conList:
             raise se.InvalidParameterException("conList", conList)
 
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageServerConnectionError(
                 "domType=%s, spUUID=%s, conList=%s"
                 % (domType, spUUID, conList)
@@ -2591,7 +2604,7 @@ class HSM(object):
         status_list = [
             {"id": con.id, "status": status} for con, status in results
         ]
-        return dict(statuslist=status_list)
+        return {"statuslist": status_list}
 
     @deprecated
     @public
@@ -2614,9 +2627,9 @@ class HSM(object):
             # Engine currently sends empty list when more than one iSCSI SD use
             # same iSCSI target. Return empty result list.
             self.log.warning("Connection list is empty, ignoring request")
-            return dict(statuslist=[])
+            return {"statuslist": []}
 
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageServerDisconnectionError(
                 "domType=%s, spUUID=%s, conList=%s"
                 % (domType, spUUID, conList)
@@ -2631,7 +2644,7 @@ class HSM(object):
         status_list = [
             {"id": con.id, "status": status} for con, status in results
         ]
-        return dict(statuslist=status_list)
+        return {"statuslist": status_list}
 
     @public
     def getStoragePoolInfo(self, spUUID):
@@ -2643,10 +2656,10 @@ class HSM(object):
 
         :returns: getPool(spUUID).getInfo
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StoragePoolActionError("spUUID=%s" % spUUID)
         )
-        vars.task.getSharedLock(STORAGE, spUUID)
+        thread_vars.task.getSharedLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
         poolInfo = pool.getInfo()
         doms = pool.getDomains()
@@ -2658,7 +2671,7 @@ class HSM(object):
         else:
             poolInfo['isoprefix'] = ''  # No ISO domain found
 
-        return dict(info=poolInfo, dominfo=domInfo)
+        return {"info": poolInfo, "dominfo": domInfo}
 
     @public
     def createStorageDomain(
@@ -2708,7 +2721,9 @@ class HSM(object):
             )
         )
         domVersion = int(domVersion)
-        vars.task.setDefaultException(se.StorageDomainCreationError(msg))
+        thread_vars.task.setDefaultException(
+            se.StorageDomainCreationError(msg)
+        )
         misc.validateUUID(sdUUID, 'sdUUID')
         self.validateNonDomain(sdUUID)
 
@@ -2762,7 +2777,7 @@ class HSM(object):
         :returns: :keyword:`True` if storage domain is valid.
         :rtype: bool
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainCreationError("sdUUID=%s" % sdUUID)
         )
         return sdCache.produce(sdUUID=sdUUID).validate()
@@ -2780,7 +2795,7 @@ class HSM(object):
             try:
                 sdCache.manuallyRemoveDomain(sdUUID)
             except KeyError:
-                self.log.warn(
+                self.log.warning(
                     "Storage domain %s doesn't exist in cache. "
                     "Leftovers are recycled.",
                     sdUUID,
@@ -2801,12 +2816,12 @@ class HSM(object):
         :returns: Nothing
         """
         multipath.rescan()
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError("sdUUID=%s" % sdUUID)
         )
         # getSharedLock(connectionsResource...)
 
-        vars.task.getExclusiveLock(STORAGE, sdUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, sdUUID)
         # Avoid format if domain part of connected pool
         try:
             domDict = self._pool.getDomains()
@@ -2832,7 +2847,7 @@ class HSM(object):
             se.MiscBlockReadException,
             se.MiscBlockReadIncomplete,
         ) as e:
-            self.log.warn(
+            self.log.warning(
                 "Domain %s has problem with metadata. Continue "
                 "formatting... (%s)",
                 sdUUID,
@@ -2854,13 +2869,13 @@ class HSM(object):
         if len(description) > sd.MAX_DOMAIN_DESCRIPTION_SIZE:
             raise se.StorageDomainDescriptionTooLongError()
 
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError(
                 "sdUUID=%s, description=%s" % (sdUUID, description)
             )
         )
         dom = sdCache.produce(sdUUID=sdUUID)
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
 
         pool = self.getPool(dom.getPools()[0])
         pool.setSDDescription(dom, description)
@@ -2877,14 +2892,14 @@ class HSM(object):
         :returns: a dict containing the information about the domain.
         :rtype: dict
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError("sdUUID=%s" % sdUUID)
         )
         dom = self.validateSdUUID(sdUUID)
         # getSharedLock(connectionsResource...)
 
-        vars.task.getSharedLock(STORAGE, sdUUID)
-        return dict(info=dom.getInfo())
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
+        return {"info": dom.getInfo()}
 
     @public
     def getStorageDomainStats(self, sdUUID):
@@ -2898,14 +2913,14 @@ class HSM(object):
         :returns: a dict containing the statistics information.
         :rtype: dict
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError("sdUUID=%s" % sdUUID)
         )
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         dom = sdCache.produce(sdUUID=sdUUID)
         dom.refresh()
         stats = dom.getStats()
-        return dict(stats=stats)
+        return {"stats": stats}
 
     @public
     def getStorageDomainsList(
@@ -2923,7 +2938,7 @@ class HSM(object):
         :returns: a dict containing list of storage domains.
         :rtype: dict
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.StorageDomainActionError("spUUID: %s" % spUUID)
         )
         sdCache.refreshStorage()
@@ -2957,7 +2972,7 @@ class HSM(object):
                 domains.remove(sdUUID)
                 continue
 
-        return dict(domlist=domains)
+        return {"domlist": domains}
 
     def __fillPVDict(self, devInfo, pv, devtype):
         info = {}
@@ -2991,7 +3006,7 @@ class HSM(object):
         :returns: a dict containing a list of all VGs.
         :rtype: dict
         """
-        vars.task.setDefaultException(se.VolumeGroupActionError())
+        thread_vars.task.setDefaultException(se.VolumeGroupActionError())
         sdCache.refreshStorage()
         # getSharedLock(connectionsResource...)
         vglist = []
@@ -3003,7 +3018,7 @@ class HSM(object):
                     continue
             vglist.append(vgInfo)
 
-        return dict(vglist=vglist)
+        return {"vglist": vglist}
 
     def __getVGsInfo(self, vgUUIDs=None):
         getGuid = lambda pvName: os.path.split(pvName)[-1]
@@ -3047,15 +3062,13 @@ class HSM(object):
             for pv in lvm.listPVNames(vgInfo['name']):
                 dev = pathDict.get(getGuid(pv))
                 if dev is None:
-                    self.log.warn(
+                    self.log.warning(
                         "dev %s was not found %s", getGuid(pv), pathDict
                     )
                     continue
                 if vgType is None:
                     vgType = dev["devtype"]
-                elif (
-                    vgType != multipath.DEV_MIXED and vgType != dev["devtype"]
-                ):
+                elif vgType not in (multipath.DEV_MIXED, dev["devtype"]):
                     vgType = multipath.DEV_MIXED
 
                 pvInfo = lvm.getPV(pv)
@@ -3085,14 +3098,16 @@ class HSM(object):
         :raises: :exc:`storage.exception.VolumeGroupDoesNotExist`
                  if no VG with the specified UUID is found
         """
-        vars.task.setDefaultException(se.VolumeGroupActionError("%s" % vgUUID))
+        thread_vars.task.setDefaultException(
+            se.VolumeGroupActionError("%s" % vgUUID)
+        )
         # As we have no synchronization between the host getting the
         # information and the SPM/other hosts we invalidate the vg
         # pvs in order to try and get the updated information.
         vg = lvm.getVGbyUUID(vgUUID)
         lvm.invalidateVG(vg.name, invalidateLVs=False, invalidatePVs=True)
         # getSharedLock(connectionsResource...)
-        return dict(info=self.__getVGsInfo([vgUUID])[0])
+        return {"info": self.__getVGsInfo([vgUUID])[0]}
 
     @public
     def discoverSendTargets(self, con):
@@ -3135,7 +3150,7 @@ class HSM(object):
                 fullTargets.append(str(target))
                 partialTargets.append(target.iqn)
 
-        return dict(targets=partialTargets, fullTargets=fullTargets)
+        return {"targets": partialTargets, "fullTargets": fullTargets}
 
     @public
     def refreshVolume(self, sdUUID, spUUID, imgUUID, volUUID):
@@ -3165,7 +3180,7 @@ class HSM(object):
 
     @public
     def get_image_ticket(self, uuid):
-        return dict(result=imagetickets.get_ticket(uuid))
+        return {"result": imagetickets.get_ticket(uuid)}
 
     @public
     def remove_image_ticket(self, uuid):
@@ -3195,15 +3210,16 @@ class HSM(object):
         # Return string because xmlrpc's "int" is very limited
         dom = sdCache.produce(sdUUID=sdUUID)
         size = dom.getVolumeSize(imgUUID, volUUID)
-        return dict(
-            apparentsize=str(size.apparentsize), truesize=str(size.truesize)
-        )
+        return {
+            "apparentsize": str(size.apparentsize),
+            "truesize": str(size.truesize),
+        }
 
     @public
     def setVolumeSize(self, sdUUID, spUUID, imgUUID, volUUID, capacity):
         capacity = int(capacity)
         vol = sdCache.produce(sdUUID).produceVolume(imgUUID, volUUID)
-        capacity = utils.round(capacity, sc.BLOCK_SIZE_4K)
+        capacity = utils.round_up(capacity, sc.BLOCK_SIZE_4K)
         vol.setCapacity(capacity)
 
     @public
@@ -3224,7 +3240,7 @@ class HSM(object):
         :rtype: dict
         """
         info = self._produce_volume(sdUUID, imgUUID, volUUID).getInfo()
-        return dict(info=info)
+        return {"info": info}
 
     @public
     def getQemuImageInfo(self, sdUUID, spUUID, imgUUID, volUUID):
@@ -3244,11 +3260,11 @@ class HSM(object):
         :returns: The volume information returned by qemu-img info command.
         :rtype: dict
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         sd = sdCache.produce(sdUUID)
         vol = sd.produceVolume(imgUUID, volUUID)
         info = vol.getQemuImageInfo()
-        return dict(info=info)
+        return {"info": info}
 
     @public
     def measure(
@@ -3316,7 +3332,7 @@ class HSM(object):
             unsafe=True,
         )
 
-        return dict(result=result)
+        return {"result": result}
 
     @public
     def prune_bitmaps(self, sdUUID, imgUUID, volUUID, baseUUID):
@@ -3357,13 +3373,13 @@ class HSM(object):
             supervdsm.getProxy().appropriateDevice(guid, thiefId, deviceType)
             supervdsm.getProxy().udevTrigger(guid, deviceType)
             size = str(multipath.getDeviceSize(devicemapper.getDmId(guid)))
-            device = dict(truesize=size, apparentsize=size, path=devPath)
+            device = {"truesize": size, "apparentsize": size, "path": devPath}
         elif deviceType == 'rbd':
             # In case the device is rbd, the entire path will be passed
             devPath = guid
             supervdsm.getProxy().appropriateDevice(guid, thiefId, deviceType)
             supervdsm.getProxy().udevTrigger(devPath, deviceType)
-            device = dict(path=devPath)
+            device = {"path": devPath}
         else:
             raise RuntimeError("Unsupported device type %r" % deviceType)
 
@@ -3408,7 +3424,7 @@ class HSM(object):
         if spUUID != sd.BLANK_UUID:
             self.getPool(spUUID)
 
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
 
         imgVolumesInfo = []
         dom = sdCache.produce(sdUUID)
@@ -3489,7 +3505,7 @@ class HSM(object):
         :param imgUUID: The UUID of the image contained on the volume.
         :type imgUUID: UUID
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
 
         dom = sdCache.produce(sdUUID)
         dom.unlinkBCImage(imgUUID)
@@ -3505,7 +3521,7 @@ class HSM(object):
             imgUUID (str): The UUID of the image contained on the volume.
             volUUID (str): The UUID of the volume to be torn down.
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
 
         dom = sdCache.produce_manifest(sdUUID)
         dom.teardownVolume(imgUUID, volUUID)
@@ -3524,7 +3540,7 @@ class HSM(object):
                         if imgUUID equals :attr:`~volume.BLANK_UUID` no
                         filtering will be done.
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         dom = sdCache.produce(sdUUID=sdUUID)
         vols = dom.getAllVolumes()
         if imgUUID == sc.BLANK_UUID:
@@ -3550,7 +3566,7 @@ class HSM(object):
                   leases, lockspace and xleases information if full is True.
         :rtype: dict.
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         dom = sdCache.produce(sdUUID)
         # Make sure we are not reading stale metadata.
         dom.invalidateMetadata()
@@ -3568,10 +3584,10 @@ class HSM(object):
                   domain.
         :rtype: dict
         """
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         dom = sdCache.produce(sdUUID=sdUUID)
         images = dom.getAllImages()
-        return dict(imageslist=list(images))
+        return {"imageslist": list(images)}
 
     @deprecated
     @public
@@ -3587,12 +3603,12 @@ class HSM(object):
         :returns: a dict containing the list of domains found.
         :rtype: dict
         """
-        vars.task.setDefaultException(
+        thread_vars.task.setDefaultException(
             se.GetStorageDomainListError(
                 "spUUID=%s imgUUID=%s" % (spUUID, imgUUID)
             )
         )
-        vars.task.getSharedLock(STORAGE, spUUID)
+        thread_vars.task.getSharedLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
         # Find out domain list from the pool metadata
         activeDoms = sorted(pool.getDomains(activeOnly=True))
@@ -3613,7 +3629,7 @@ class HSM(object):
                         if imgUUID in imgs:
                             imgDomains.append(sdUUID)
 
-        return dict(domainslist=imgDomains)
+        return {"domainslist": imgDomains}
 
     @public
     def prepareForShutdown(self):
@@ -3672,7 +3688,7 @@ class HSM(object):
             raise
 
         cls.log.warning("Found lease locks, releasing")
-        for i in range(10):
+        for _ in range(10):
             time.sleep(1)
 
             try:
@@ -3689,7 +3705,7 @@ class HSM(object):
         targetDomVersion = int(targetDomVersion)
         # This lock has to be mutual with the pool metadata operations (like
         # activateSD/deactivateSD) as the operation uses the pool metadata.
-        vars.task.getExclusiveLock(STORAGE, spUUID)
+        thread_vars.task.getExclusiveLock(STORAGE, spUUID)
         pool = self.getPool(spUUID)
         pool._upgradePool(targetDomVersion, lockTimeout=0)
         return {"upgradeStatus": "started"}
@@ -3852,21 +3868,21 @@ class HSM(object):
     @public
     def prepareMerge(self, spUUID, subchainInfo):
         msg = "spUUID=%s, subchainInfo=%s" % (spUUID, subchainInfo)
-        vars.task.setDefaultException(se.StorageException(msg))
+        thread_vars.task.setDefaultException(se.StorageException(msg))
         subchain = merge.SubchainInfo(subchainInfo, self._pool.id)
         pool = self.getPool(spUUID)
         sdCache.produce(subchain.sd_id)
-        vars.task.getSharedLock(STORAGE, subchain.sd_id)
+        thread_vars.task.getSharedLock(STORAGE, subchain.sd_id)
         self._spmSchedule(spUUID, "prepareMerge", pool.prepareMerge, subchain)
 
     @public
     def finalizeMerge(self, spUUID, subchainInfo):
         msg = "spUUID=%s, subchainInfo=%s" % (spUUID, subchainInfo)
-        vars.task.setDefaultException(se.StorageException(msg))
+        thread_vars.task.setDefaultException(se.StorageException(msg))
         subchain = merge.SubchainInfo(subchainInfo, self._pool.id)
         pool = self.getPool(spUUID)
         sdCache.produce(subchain.sd_id)
-        vars.task.getSharedLock(STORAGE, subchain.sd_id)
+        thread_vars.task.getSharedLock(STORAGE, subchain.sd_id)
         self._spmSchedule(
             spUUID, "finalizeMerge", pool.finalizeMerge, subchain
         )
@@ -3879,7 +3895,7 @@ class HSM(object):
         """
         jobs.add(job)
         self.taskMng.scheduleJob(
-            "sdm", None, vars.task, job.description, job.run
+            "sdm", None, thread_vars.task, job.description, job.run
         )
 
     @public
@@ -3996,7 +4012,7 @@ class HSM(object):
         lease = validators.Lease(lease)
         self._check_pool_connected()
         # TODO: can we move lock into the pool?
-        vars.task.getSharedLock(STORAGE, lease.sd_id)
+        thread_vars.task.getSharedLock(STORAGE, lease.sd_id)
         self._spmSchedule(
             self._pool.spUUID,
             "create_lease",
@@ -4010,7 +4026,7 @@ class HSM(object):
         lease = validators.Lease(lease)
         self._check_pool_connected()
         # TODO: can we move lock into the pool?
-        vars.task.getSharedLock(STORAGE, lease.sd_id)
+        thread_vars.task.getSharedLock(STORAGE, lease.sd_id)
         self._spmSchedule(
             self._pool.spUUID, "delete_lease", self._pool.delete_lease, lease
         )
@@ -4022,19 +4038,19 @@ class HSM(object):
         with rm.acquireResource(STORAGE, lease.sd_id, rm.SHARED):
             dom = sdCache.produce_manifest(lease.sd_id)
             info = dom.lease_info(lease.lease_id)
-        lease_info = dict(
-            sd_id=info.lockspace,
-            lease_id=info.resource,
-            path=info.path,
-            offset=info.offset,
-        )
-        return dict(result=lease_info)
+        lease_info = {
+            "sd_id": info.lockspace,
+            "lease_id": info.resource,
+            "path": info.path,
+            "offset": info.offset,
+        }
+        return {"result": lease_info}
 
     @public
     def rebuild_leases(self, sd_id):
         self._check_pool_connected()
         # TODO: can we move lock into the pool?
-        vars.task.getSharedLock(STORAGE, sd_id)
+        thread_vars.task.getSharedLock(STORAGE, sd_id)
         self._spmSchedule(
             self._pool.spUUID,
             "rebuild_leases",
@@ -4048,7 +4064,7 @@ class HSM(object):
         self._check_pool_connected()
         with rm.acquireResource(STORAGE, lease.sd_id, rm.SHARED):
             dom = sdCache.produce_manifest(lease.sd_id)
-            return dict(result=dom.lease_status(lease.lease_id, self._pool.id))
+            return {"result": dom.lease_status(lease.lease_id, self._pool.id)}
 
     @public
     def fence_lease(self, lease, metadata):
@@ -4065,7 +4081,7 @@ class HSM(object):
     def start_nbd_server(self, server_id, config):
         self._check_pool_connected()
         url = nbd.start_server(server_id, config)
-        return dict(result=url)
+        return {"result": url}
 
     @public
     def stop_nbd_server(self, server_id):
@@ -4076,7 +4092,7 @@ class HSM(object):
     @public
     def create_transient_disk(self, owner_name, disk_name, size):
         disk_info = transientdisk.create_disk(owner_name, disk_name, size)
-        return dict(result=disk_info)
+        return {"result": disk_info}
 
     @public
     def remove_transient_disk(self, owner_name, disk_name):
@@ -4085,12 +4101,12 @@ class HSM(object):
     @public
     def list_transient_disks(self, owner_name):
         disks = transientdisk.list_disks(owner_name)
-        return dict(result=disks)
+        return {"result": disks}
 
     # Helpers
 
     def _produce_volume(self, sdUUID, imgUUID, volUUID):
-        vars.task.getSharedLock(STORAGE, sdUUID)
+        thread_vars.task.getSharedLock(STORAGE, sdUUID)
         dom = sdCache.produce_manifest(sdUUID=sdUUID)
         try:
             return dom.produceVolume(imgUUID=imgUUID, volUUID=volUUID)

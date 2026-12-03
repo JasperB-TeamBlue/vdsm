@@ -13,7 +13,7 @@ from vdsm import host
 from vdsm import utils
 from vdsm.common import exception
 from vdsm.common.marks import deprecated
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.common.units import MiB, GiB
 from vdsm.config import config
 from vdsm.storage import clusterlock
@@ -354,7 +354,7 @@ SD_MD_FIELDS = {
 }
 
 
-class StorageDomainManifest(object):
+class StorageDomainManifest:
     log = logging.getLogger("storage.storagedomainmanifest")
     mountpoint = None
 
@@ -877,7 +877,7 @@ class StorageDomainManifest(object):
             try:
                 self.acquire_external_lease(lease_id, host_id)
             except se.AcquireLockFailure:
-                self.log.warn("Could not acquire lease %s", lease_id)
+                self.log.warning("Could not acquire lease %s", lease_id)
                 # lease is currently held, return lease info without lvb
             else:
                 try:
@@ -996,7 +996,7 @@ class StorageDomainManifest(object):
             self.release_external_lease(lease_id)
 
 
-class StorageDomain(object):
+class StorageDomain:
     log = logging.getLogger("storage.storagedomain")
     mdBackupVersions = config.get('irs', 'md_backup_versions')
     mdBackupDir = config.get('irs', 'md_backup_dir')
@@ -1186,7 +1186,6 @@ class StorageDomain(object):
         The storage domain underlying storage must be visible (connected)
         at that point.
         """
-        pass
 
     @classmethod
     def _validate_block_size(cls, block_size, version):
@@ -1390,7 +1389,7 @@ class StorageDomain(object):
         self.invalidateMetadata()
         pools = self.getPools()
         if spUUID in pools:
-            self.log.warn(
+            self.log.warning(
                 "domain `%s` is already attached to pool `%s`",
                 self.sdUUID,
                 spUUID,
@@ -1520,10 +1519,10 @@ class StorageDomain(object):
         Make tasks and vms directories on master directory.
         """
         vmsDir = self.getVMsDir()
-        self.log.info("Creating vms dir: %s" % vmsDir)
+        self.log.info("Creating vms dir: %s", vmsDir)
         self.oop.fileUtils.createdir(vmsDir)
         tasksDir = self.getTasksDir()
-        self.log.info("Creating task dir: %s" % tasksDir)
+        self.log.info("Creating task dir: %s", tasksDir)
         self.oop.fileUtils.createdir(tasksDir)
 
     def activate(self):
@@ -1586,7 +1585,6 @@ class StorageDomain(object):
 
     def getStats(self):
         """ """
-        pass
 
     def validateMasterMount(self):
         raise NotImplementedError
@@ -1595,13 +1593,11 @@ class StorageDomain(object):
         """
         Mount the master metadata file system. Should be called only by SPM.
         """
-        pass
 
     def unmountMaster(self):
         """
         Unmount the master metadata file system. Should be called only by SPM.
         """
-        pass
 
     def extendVolume(self, volumeUUID, size, refresh=True):
         pass
@@ -1645,7 +1641,7 @@ class StorageDomain(object):
         No need to relink template for block domains.
         """
         self.log.debug(
-            "Skipping relink of template, domain %s is not file " "based",
+            "Skipping relink of template, domain %s is not file based",
             self.sdUUID,
         )
 
@@ -1857,7 +1853,7 @@ class StorageDomain(object):
                 "create_image_rollback",
                 [image_dir],
             )
-            vars.task.pushRecovery(recovery)
+            thread_vars.task.pushRecovery(recovery)
             os.mkdir(image_dir)
         return image_dir
 

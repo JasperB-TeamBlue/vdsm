@@ -13,7 +13,7 @@ from vdsm import utils
 from vdsm.common import cmdutils
 from vdsm.common import commands
 from vdsm.common.marks import deprecated
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.common.units import KiB, MiB
 from vdsm.storage import constants as sc
 from vdsm.storage import exception as se
@@ -33,7 +33,7 @@ def getDomUuidFromVolumePath(volPath):
     # fileVolume path has pattern:
     # */sdUUID/images/imgUUID/volUUID
     sdPath = os.path.normpath(volPath).rsplit('/images/', 1)[0]
-    target, sdUUID = os.path.split(sdPath)
+    _, sdUUID = os.path.split(sdPath)
     return sdUUID
 
 
@@ -115,7 +115,7 @@ class FileVolumeManifest(volume.VolumeManifest):
         the volume file and the volume md must exists after
         the image/volume is created.
         """
-        self.log.debug("validate path for %s" % self.volUUID)
+        self.log.debug("validate path for %s", self.volUUID)
         if not self.imagePath:
             self.validateImagePath()
         volPath = os.path.join(self.imagePath, self.volUUID)
@@ -282,7 +282,7 @@ class FileVolumeManifest(volume.VolumeManifest):
     @classmethod
     def newVolumeLease(cls, metaId, sdUUID, volUUID):
         cls.log.debug(
-            "Initializing volume lease volUUID=%s sdUUID=%s, " "metaId=%s",
+            "Initializing volume lease volUUID=%s sdUUID=%s, metaId=%s",
             volUUID,
             sdUUID,
             metaId,
@@ -411,7 +411,7 @@ class FileVolume(volume.Volume):
             (volPath,) = args
             sdUUID = getDomUuidFromVolumePath(volPath)
         elif len(args) == 3:
-            sdUUID, volUUID, volPath = args
+            sdUUID, _, volPath = args
         else:
             raise TypeError(
                 "halfbakedVolumeRollback takes 1 or 3 "
@@ -428,7 +428,7 @@ class FileVolume(volume.Volume):
 
     @classmethod
     def createVolumeMetadataRollback(cls, taskObj, volPath):
-        cls.log.info("createVolumeMetadataRollback: volPath=%s" % (volPath))
+        cls.log.info("createVolumeMetadataRollback: volPath=%s", volPath)
         metaPath = cls.manifestClass.metaVolumePath(volPath)
         sdUUID = getDomUuidFromVolumePath(volPath)
         if oop.getProcessPool(sdUUID).os.path.lexists(metaPath):
@@ -555,7 +555,7 @@ class FileVolume(volume.Volume):
         """
         if initial_size:
             cls.log.error(
-                "initial size is not supported " "for file-based volumes"
+                "initial size is not supported for file-based volumes"
             )
             raise se.InvalidParameterException("initial size", initial_size)
 
@@ -568,11 +568,11 @@ class FileVolume(volume.Volume):
                 capacity,
             )
 
-            format = sc.fmt2str(sc.COW_FORMAT)
+            disk_format = sc.fmt2str(sc.COW_FORMAT)
             cls._create_image(
                 vol_path,
                 capacity,
-                format=format,
+                disk_format=disk_format,
                 qcow2_compat=dom.qcow2_compat(),
             )
             if preallocate == sc.PREALLOCATED_VOL:
@@ -581,7 +581,7 @@ class FileVolume(volume.Volume):
                 # qemu-img offset is usually not aligned to 4k, and fallocate
                 # uses direct I/O requiring alignment to logical block size.
                 # Using 4k alignment ensures this works for any storage.
-                offset = utils.round(offset, 4 * KiB)
+                offset = utils.round_up(offset, 4 * KiB)
                 cls._preallocate_volume(vol_path, capacity, offset=offset)
         else:
             # Create hardlink to template and its meta file
@@ -622,15 +622,18 @@ class FileVolume(volume.Volume):
             raise
 
     @classmethod
-    def _create_image(cls, vol_path, size, format, qcow2_compat=None):
+    def _create_image(cls, vol_path, size, disk_format, qcow2_compat=None):
         # Always create sparse image, since qemu-img create uses
         # posix_fallocate() which is inefficient and harmful.
         op = qemuimg.create(
-            vol_path, size=size, format=format, qcow2Compat=qcow2_compat
+            vol_path,
+            size=size,
+            disk_format=disk_format,
+            qcow2Compat=qcow2_compat,
         )
 
         # This is fast but it can get stuck if storage is inaccessible.
-        with vars.task.abort_callback(op.abort):
+        with thread_vars.task.abort_callback(op.abort):
             with utils.stopwatch(
                 "Creating image {}".format(vol_path),
                 level=logging.INFO,
@@ -648,7 +651,7 @@ class FileVolume(volume.Volume):
 
         # This is fast on NFS 4.2, GlusterFS, XFS and ext4, but can be
         # extremely slow on NFS < 4.2, writing zeroes to entire image.
-        with vars.task.abort_callback(op.abort):
+        with thread_vars.task.abort_callback(op.abort):
             with utils.stopwatch(
                 "Preallocating volume {}".format(vol_path),
                 level=logging.INFO,
@@ -752,7 +755,6 @@ class FileVolume(volume.Volume):
         """
         For file volumes we do not use any LV tags
         """
-        pass
 
     @classmethod
     def renameVolumeRollback(cls, taskObj, oldPath, newPath):
@@ -762,7 +764,7 @@ class FileVolume(volume.Volume):
             oop.getProcessPool(sdUUID).os.rename(oldPath, newPath)
         except Exception:
             cls.log.error(
-                "Could not rollback " "volume rename (oldPath=%s newPath=%s)",
+                "Could not rollback volume rename (oldPath=%s newPath=%s)",
                 oldPath,
                 newPath,
                 exc_info=True,
@@ -783,7 +785,7 @@ class FileVolume(volume.Volume):
 
         if recovery:
             name = "Rename volume rollback: " + volPath
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     name,
                     "fileVolume",
@@ -796,7 +798,7 @@ class FileVolume(volume.Volume):
         self.oop.os.rename(self.volumePath, volPath)
         if recovery:
             name = "Rename meta-volume rollback: " + metaPath
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     name,
                     "fileVolume",
@@ -809,7 +811,7 @@ class FileVolume(volume.Volume):
         self.oop.os.rename(prevMetaPath, metaPath)
         if recovery:
             name = "Rename lease-volume rollback: " + leasePath
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     name,
                     "fileVolume",
@@ -863,7 +865,7 @@ class FileVolume(volume.Volume):
             op = fallocate.allocate(
                 volPath, new_capacity - cur_capacity, offset=cur_capacity
             )
-            with vars.task.abort_callback(op.abort):
+            with thread_vars.task.abort_callback(op.abort):
                 with utils.stopwatch(
                     "Preallocating volume {}".format(volPath),
                     level=logging.INFO,

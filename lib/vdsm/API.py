@@ -68,7 +68,7 @@ throttledlog.throttle('getAllVmStats', 100)
 throttledlog.throttle('getStats', 100)
 
 
-class APIBase(object):
+class APIBase:
     ctorArgs = []
 
     def __init__(self):
@@ -346,10 +346,12 @@ class VM(APIBase):
             'mode': 'file',
             'hiberVolHandle': hibernationVolHandle,
         }
-        response = self.migrate(params)
-        if not response['status']['code']:
-            response['status']['message'] = 'Hibernation process starting'
-        return response
+        hibernation_response = self.migrate(params)
+        if not hibernation_response['status']['code']:
+            hibernation_response['status'][
+                'message'
+            ] = 'Hibernation process starting'
+        return hibernation_response
 
     @api.logged(on="api.virt")
     @api.method
@@ -530,7 +532,7 @@ class VM(APIBase):
             is_retry_error = response.is_error(result, 'migrateLimit')
             if is_old_source and is_retry_error:
                 self.log.debug(
-                    'Returning backwards compatible migration ' 'error code'
+                    'Returning backwards compatible migration error code'
                 )
                 return response.error('migrateErr')
             return result
@@ -674,19 +676,19 @@ class VM(APIBase):
             paramImageID,
             paramVolumeID,
         ) = hibernationStr.split(',')
-        return dict(
-            domainID=domainID,
-            poolID=poolID,
-            imageID=stateImageID,
-            volumeID=stateVolumeID,
-            device='disk',
-        ), dict(
-            domainID=domainID,
-            poolID=poolID,
-            imageID=paramImageID,
-            volumeID=paramVolumeID,
-            device='disk',
-        )
+        return {
+            "domainID": domainID,
+            "poolID": poolID,
+            "imageID": stateImageID,
+            "volumeID": stateVolumeID,
+            "device": 'disk',
+        }, {
+            "domainID": domainID,
+            "poolID": poolID,
+            "imageID": paramImageID,
+            "volumeID": paramVolumeID,
+            "device": 'disk',
+        }
 
     @api.logged(on="api.virt")
     @api.method
@@ -1745,7 +1747,7 @@ class Global(APIBase):
         :type name: string
         """
         logutils.set_level(level, name)
-        return dict(status=doneCode)
+        return {"status": doneCode}
 
     # VM-related functions
     @api.logged(on="api.host")
@@ -1901,9 +1903,9 @@ class Global(APIBase):
     def echo(self, message):
         return {'status': doneCode, 'logged': message}
 
-    def getLldp(self, filter):
+    def getLldp(self, device_filter):
         return response.success(
-            info=supervdsm.getProxy().get_lldp_info(filter)
+            info=supervdsm.getProxy().get_lldp_info(device_filter)
         )
 
     # Top-level storage functions
@@ -1955,21 +1957,21 @@ class Global(APIBase):
     def setMOMPolicy(self, policy):
         try:
             self._cif.mom.setPolicy(policy)
-            return dict(status=doneCode)
+            return {"status": doneCode}
         except:
             return errCode['momErr']
 
     def setMOMPolicyParameters(self, key_value_store):
         try:
             self._cif.mom.setPolicyParameters(key_value_store)
-            return dict(status=doneCode)
+            return {"status": doneCode}
         except:
             return errCode['momErr']
 
     def setKsmTune(self, tuningParams):
         try:
             supervdsm.getProxy().ksmTune(tuningParams)
-            return dict(status=doneCode)
+            return {"status": doneCode}
         except:
             self.log.exception('setKsmTune API call failed.')
             return errCode['ksmErr']
@@ -1999,7 +2001,7 @@ class Global(APIBase):
         except Exception:
             self.log.exception("error setting HA maintenance mode")
             return errCode['haErr']
-        return {'status': doneCode}
+        return {"status": doneCode}
 
     def add_image_ticket(self, ticket):
         return self._irs.add_image_ticket(ticket)

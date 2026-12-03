@@ -126,7 +126,7 @@ class Device(core.Base):
     def get_identifying_attrs(cls, dev_elem):
         return {
             'devtype': core.dev_class_from_dev_elem(dev_elem),
-            'name': vmxml.text(vmxml.find_first(dev_elem, 'key')),
+            'name': vmxml.get_text(vmxml.find_first(dev_elem, 'key')),
         }
 
     @classmethod
@@ -155,7 +155,7 @@ class Device(core.Base):
         for key in self.__slots__:
             if key not in kwargs:
                 raise MissingArgument(key, kwargs)
-        super(Device, self).__init__(log, **kwargs)
+        super().__init__(log, **kwargs)
 
     def getXML(self):
         """
@@ -204,8 +204,8 @@ def parse_xml(dev, meta):
     params = {
         'type': dev.tag,
         'device': core.find_device_type(dev),
-        'lease_id': vmxml.text(vmxml.find_first(dev, 'key')),
-        'sd_id': vmxml.text(vmxml.find_first(dev, 'lockspace')),
+        'lease_id': vmxml.get_text(vmxml.find_first(dev, 'key')),
+        'sd_id': vmxml.get_text(vmxml.find_first(dev, 'lockspace')),
         'path': vmxml.find_attr(dev, 'target', 'path'),
         'offset': vmxml.find_attr(dev, 'target', 'offset'),
     }
@@ -278,7 +278,7 @@ def prepare(storage, devices):
 
 
 def _prepare_device(storage, device):
-    lease = dict(sd_id=device["sd_id"], lease_id=device["lease_id"])
+    lease = {"sd_id": device["sd_id"], "lease_id": device["lease_id"]}
     res = storage.lease_info(lease)
     if response.is_error(res):
         raise CannotPrepare(device, res["status"]["message"])

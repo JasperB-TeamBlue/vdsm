@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: oVirt Developers
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+"""
+A module containing miscellaneous functions and classes that are used
+plentifuly around vdsm.
+
+.. attribute:: utils.symbolerror
+
+    Contains a reverse dictionary pointing from error string to its error code.
+"""
+
 from collections import namedtuple, deque, OrderedDict
 from contextlib import contextmanager
 import errno
@@ -15,15 +24,6 @@ import time
 
 from vdsm.common import time as vdsm_time
 from vdsm.common.proc import pidstat
-
-"""
-A module containing miscellaneous functions and classes that are used
-plentifuly around vdsm.
-
-.. attribute:: utils.symbolerror
-
-    Contains a reverse dictionary pointing from error string to its error code.
-"""
 
 _THP_STATE_PATH = '/sys/kernel/mm/transparent_hugepage/enabled'
 if not os.path.exists(_THP_STATE_PATH):
@@ -145,7 +145,7 @@ for code, symbol in errno.errorcode.items():
     symbolerror[os.strerror(code)] = symbol
 
 
-class closing(object):
+class closing:
     """
     Context Manager that is responsible for closing the object it gets upon
     completion of the with statement.
@@ -208,7 +208,7 @@ class CallbackChain(threading.Thread):
             callable and when invoked should return True/False based on whether
             it was successful in accomplishing the chain's action.
         """
-        super(CallbackChain, self).__init__()
+        super().__init__()
         self.daemon = True
         self.callbacks = deque(callbacks)
 
@@ -220,7 +220,7 @@ class CallbackChain(threading.Thread):
                 callback = self.callbacks.popleft()
                 if callback():
                     self.log.debug(
-                        "Succeeded after invoking " + callback.func.__name__
+                        "Succeeded after invoking %s", callback.func.__name__
                     )
                     return
             self.log.debug("Ran out of callbacks")
@@ -240,7 +240,7 @@ class CallbackChain(threading.Thread):
         self.callbacks.append(Callback(func, args, kwargs))
 
 
-class RollbackContext(object):
+class RollbackContext:
     '''
     A context manager for recording and playing rollback.
     The first exception will be remembered and re-raised after rollback
@@ -353,7 +353,7 @@ def picklecopy(obj):
     return pickle.loads(pickle.dumps(obj, pickle.HIGHEST_PROTOCOL))
 
 
-def round(n, size):
+def round_up(n, size):
     """
     Round number n to the next multiple of size
     """

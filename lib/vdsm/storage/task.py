@@ -39,7 +39,7 @@ from weakref import proxy
 
 from vdsm.common import concurrent
 from vdsm.common.logutils import SimpleLogAdapter
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.config import config
 from vdsm.storage import exception as se
 from vdsm.storage import constants as sc
@@ -84,11 +84,11 @@ def threadlocal_task(m):
 
     @wraps(m)
     def wrapper(self, *a, **kw):
-        vars.task = self
+        thread_vars.task = self
         try:
             return m(self, *a, **kw)
         finally:
-            vars.task = None
+            thread_vars.task = None
 
     return wrapper
 
@@ -219,7 +219,7 @@ class State:
 # TODO: Consider removing some of these enum classes to simplify the code.
 #  If we never compare instances of the classes, they can be removed.
 #  Immediate suspects: EnumType and 3 its subclasses (Task*Type) below.
-class EnumType(object):
+class EnumType:
     def __init__(self, enum):
         if not getattr(self, enum, None):
             raise ValueError("%s not a valid type for %s" % (enum, repr(self)))
@@ -419,7 +419,7 @@ class Recovery:
         )
 
 
-class TaskResult(object):
+class TaskResult:
     fields = {
         "code": int,
         "message": str,
@@ -432,9 +432,11 @@ class TaskResult(object):
         self.result = result
 
     def toDict(self):
-        return dict(
-            message=self.message, code=str(self.code), result=self.result
-        )
+        return {
+            "message": self.message,
+            "code": str(self.code),
+            "result": self.result,
+        }
 
     def __str__(self):
         return "Task result: %s - %s: %s" % (
@@ -603,7 +605,7 @@ class Task:
             self._updateState(State.failed)
         else:
             self.log.warn(
-                "State was change to 'raborting' " "when ref was not 1."
+                "State was change to 'raborting' when ref was not 1."
             )
 
     def __state_recovered(self, fromState):
@@ -642,7 +644,7 @@ class Task:
                 self.persist()
             except Exception:
                 self.log.warning(
-                    "Task._updateState: failed persisting task" " %s",
+                    "Task._updateState: failed persisting task %s",
                     self.id,
                     exc_info=True,
                 )
@@ -671,7 +673,7 @@ class Task:
                 parts = line.split(KEY_SEPARATOR)
                 if len(parts) != 2:
                     cls.log.warning(
-                        "Task._loadMetaFile: %s - ignoring line" " '%s'",
+                        "Task._loadMetaFile: %s - ignoring line '%s'",
                         filename,
                         line,
                     )
@@ -703,7 +705,9 @@ class Task:
                 value = str(getattr(obj, field))
             except AttributeError:
                 cls.log.warning(
-                    "object %s field %s not found" % (obj, field),
+                    "object %s field %s not found",
+                    obj,
+                    field,
                     exc_info=True,
                 )
             else:
@@ -905,10 +909,7 @@ class Task:
                     self._updateState(State.racquiring)
                 elif self.state == State.blocked:
                     self._updateState(State.preparing)
-                elif (
-                    self.state == State.aborting
-                    or self.state == State.raborting
-                ):
+                elif self.state in (State.aborting, State.raborting):
                     self.log.debug(
                         "resource %s.%s acquired while in state %s",
                         namespace,
@@ -1008,7 +1009,7 @@ class Task:
                     force and not self.state.canAbortRecovery()
                 ):
                     self.log.warning(
-                        "Task._doAbort %s: ignoring - " "at state %s",
+                        "Task._doAbort %s: ignoring - at state %s",
                         self,
                         self.state,
                     )
@@ -1278,7 +1279,7 @@ class Task:
                     self.log.error('failed to acquire task %s', self.id)
                     raise self.error
                 self.log.debug("returning")
-                return dict(uuid=str(self.id))
+                return {"uuid": str(self.id)}
 
             self.log.debug("finished: %s", result)
             self._updateResult(0, "OK", result)
@@ -1351,7 +1352,7 @@ class Task:
                 and (self.cleanPolicy == TaskCleanType.auto)
             ):
                 self.log.debug(
-                    "Task (%s) in recovery and force is false, " "ignoring",
+                    "Task (%s) in recovery and force is false, ignoring",
                     self.state,
                 )
                 return
@@ -1384,10 +1385,7 @@ class Task:
             elif self.state == State.waitrecover:
                 pass
             # if we started the recovery - restart it
-            elif (
-                self.state == State.racquiring
-                or self.state == State.recovering
-            ):
+            elif self.state in (State.racquiring, State.recovering):
                 self._updateState(State.racquiring, force=True)
             # else we were during failed recovery - abort it
             else:
@@ -1403,7 +1401,7 @@ class Task:
         return str(self.state)
 
     def getInfo(self):
-        return dict(id=self.id, verb=self.name)
+        return {"id": self.id, "verb": self.name}
 
     def deprecated_getStatus(self):
         oReturn = {}

@@ -21,7 +21,7 @@ from vdsm.common import fileutils
 _start = None
 
 
-class _Adapter(object):
+class _Adapter:
     def readinto(self, b):
         # This method is required for `io` module compatibility.
         temp = self.read(len(b))
@@ -60,7 +60,7 @@ class StreamAdapter(_Adapter):
         self._stream.finish()
 
 
-class Sparseness(object):
+class Sparseness:
     def __init__(self, opaque, estimated_size):
         self.done = 0
         self.opaque = opaque
@@ -150,15 +150,15 @@ def write_error(e):
     write_output("ERROR: %s" % e)
 
 
-def write_progress(progress):
-    sys.stdout.write('    (%d/100%%)\r' % progress)
+def write_progress(progression):
+    sys.stdout.write('    (%d/100%%)\r' % progression)
     sys.stdout.flush()
 
 
 def volume_progress(op, done, estimated_size):
     while op.done < estimated_size:
-        progress = min(99, op.done * 100 // estimated_size)
-        write_progress(progress)
+        progression = min(99, op.done * 100 // estimated_size)
+        write_progress(progression)
         if done.wait(1):
             break
     write_progress(100)
@@ -273,7 +273,7 @@ def validate_disks(options):
         and len(options.source) == len(options.storagetype)
     ):
         write_output(
-            '>>> source, dest, and storage-type have different' ' lengths'
+            '>>> source, dest, and storage-type have different lengths'
         )
         sys.exit(1)
     elif not all(st in ("volume", "path") for st in options.storagetype):

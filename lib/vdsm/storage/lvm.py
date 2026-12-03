@@ -186,7 +186,7 @@ class Unreadable(namedtuple("_Unreadable", "name")):
 
     def __getattr__(self, attrName):
         log.warning(
-            "%s can't be reloaded, please check your storage " "connections.",
+            "%s can't be reloaded, please check your storage connections.",
             self.name,
         )
         raise AttributeError("Failed reload: %s" % self.name)
@@ -333,7 +333,7 @@ def _tags2Tuple(sTags):
     return tuple(sTags.split(",")) if sTags else tuple()
 
 
-class LVMRunner(object):
+class LVMRunner:
     """
     Does actual execution of the LVM command and handle output, e.g. decode
     output or log warnings.
@@ -396,7 +396,7 @@ class LVMRunner(object):
         return p.returncode, out, err
 
 
-class LVMCache(object):
+class LVMCache:
     """
     Keep all the LVM information.
     """
@@ -1169,7 +1169,7 @@ class LVMCache(object):
         )
 
 
-class CacheStats(object):
+class CacheStats:
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -1830,7 +1830,7 @@ def removeLVs(vgName, lvNames):
             # Fix me
             # Should not remove active LVs
             # raise se.CannotRemoveLogicalVolume(vgName, lvName)
-            log.warning("Removing active volume %s/%s" % (vgName, lvName))
+            log.warning("Removing active volume %s/%s", vgName, lvName)
 
     # LV exists or not in cache, attempting to remove it.
     # Removing Stales also. Active Stales should raise.
@@ -1863,7 +1863,9 @@ def extendLV(vgName, lvName, size_mb, refresh=True):
 
     # Convert sizes to extents to match lvm behavior.
     lv_extents = int(lv.size) // extent_size
-    requested_extents = utils.round(size_mb * MiB, extent_size) // extent_size
+    requested_extents = (
+        utils.round_up(size_mb * MiB, extent_size) // extent_size
+    )
 
     # Check if lv is large enough before trying to extend it to avoid warnings,
     # filter invalidation and pointless retries if the lv is already large
@@ -1947,7 +1949,7 @@ def reduceLV(vgName, lvName, size_mb, force=False):
         extent_size = int(vg.extent_size)
         lv_extents = int(lv.size) // extent_size
         requested_extents = (
-            utils.round(size_mb * MiB, extent_size) // extent_size
+            utils.round_up(size_mb * MiB, extent_size) // extent_size
         )
 
         if lv_extents <= requested_extents:

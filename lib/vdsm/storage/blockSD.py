@@ -20,7 +20,7 @@ import sanlock
 from vdsm.common import concurrent
 from vdsm.common import exception
 from vdsm.common import proc
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 from vdsm.common.units import KiB, MiB
 from vdsm.config import config
 from vdsm import constants
@@ -291,7 +291,7 @@ def getAllVolumes(sdUUID):
                 imgIsUnknown = vImg not in res[parentVol]['imgs']
             except KeyError:
                 log.warning(
-                    "Found broken image %s, orphan volume %s/%s, " "parent %s",
+                    "Found broken image %s, orphan volume %s/%s, parent %s",
                     vImg,
                     sdUUID,
                     volName,
@@ -311,8 +311,8 @@ def deleteVolumes(sdUUID, vols):
 
 
 def zeroImgVolumes(sdUUID, imgUUID, volUUIDs, discard):
-    taskid = vars.task.id
-    task = vars.task
+    taskid = thread_vars.task.id
+    task = thread_vars.task
 
     try:
         lvm.changelv(sdUUID, volUUIDs, ("--permission", "rw"))
@@ -323,7 +323,7 @@ def zeroImgVolumes(sdUUID, imgUUID, volUUIDs, discard):
 
     def zeroVolume(volUUID):
         log.debug(
-            'Zero volume thread started for ' 'volume %s task %s',
+            'Zero volume thread started for volume %s task %s',
             volUUID,
             taskid,
         )
@@ -346,7 +346,7 @@ def zeroImgVolumes(sdUUID, imgUUID, volUUIDs, discard):
             log.exception("Task %s failed: %s", taskid, e)
 
         log.debug(
-            'Zero volume thread finished for ' 'volume %s task %s',
+            'Zero volume thread finished for volume %s task %s',
             volUUID,
             taskid,
         )
@@ -358,7 +358,7 @@ def zeroImgVolumes(sdUUID, imgUUID, volUUIDs, discard):
         raise se.VolumesZeroingError(errors)
 
 
-class VGTagMetadataRW(object):
+class VGTagMetadataRW:
     log = logging.getLogger("storage.metadata.vgtagmetadatarw")
     METADATA_TAG_PREFIX = "MDT_"
     METADATA_TAG_PREFIX_LEN = len(METADATA_TAG_PREFIX)
@@ -467,7 +467,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
             if not DMDK_PV_REGEX.match(key):
                 del meta[key]
 
-        self.log.info("META MAPPING: %s" % meta)
+        self.log.info("META MAPPING: %s", meta)
         return meta
 
     def supports_device_reduce(self):
@@ -547,7 +547,9 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
                 )
 
     @classmethod
-    def getMetaDataMapping(cls, vgName, oldMapping={}):
+    def getMetaDataMapping(cls, vgName, oldMapping=None):
+        if oldMapping is None:
+            oldMapping = {}
         firstDev, firstExtent = lvm.getFirstExt(vgName, sd.METADATA)
         firstExtent = int(firstExtent)
         if firstExtent != 0:
@@ -560,7 +562,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
 
         pvlist.remove(firstDev)
         pvlist.insert(0, firstDev)
-        cls.log.info("Create: SORT MAPPING: %s" % pvlist)
+        cls.log.info("Create: SORT MAPPING: %s", pvlist)
 
         mapping = {}
         devNum = len(oldMapping)
@@ -741,7 +743,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
         self.markForDelVols(sdUUID, imgUUID, toDel, sc.REMOVED_IMAGE_PREFIX)
 
     def purgeImage(self, sdUUID, imgUUID, volsImgs, discard):
-        taskid = vars.task.id
+        taskid = thread_vars.task.id
 
         def purge_volume(volUUID):
             self.log.debug(
@@ -762,7 +764,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
             deleteVolumes(sdUUID, (volUUID,))
 
             self.log.debug(
-                'Purge volume thread finished for ' 'volume %s task %s',
+                'Purge volume thread finished for volume %s task %s',
                 volUUID,
                 taskid,
             )
@@ -803,7 +805,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
         return vols, remnants
 
     def getAllVolumes(self):
-        vols, rems = self.getAllVolumesImages()
+        vols, _ = self.getAllVolumesImages()
         return vols
 
     def getAllImages(self):
@@ -812,7 +814,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
         """
         vols = self.getAllVolumes()  # {volName: ([imgs], parent)}
         images = set()
-        for imgs, parent in vols.values():
+        for imgs, _ in vols.values():
             images.update(imgs)
         return images
 
@@ -990,7 +992,7 @@ class BlockStorageDomainManifest(sd.StorageDomainManifest):
         storage block size.
         """
         metavol = self.metadata_volume_path()
-        with directio.open(metavol, "r+") as f:
+        with directio.open_file(metavol, "r+") as f:
             f.seek(self.metadata_offset(slot))
             f.write(data)
 
@@ -1260,7 +1262,7 @@ class BlockStorageDomain(sd.StorageDomain):
         return bsd
 
     @classmethod
-    def getMetaDataMapping(cls, vgName, oldMapping={}):
+    def getMetaDataMapping(cls, vgName, oldMapping=None):
         return cls.manifestClass.getMetaDataMapping(vgName, oldMapping)
 
     @classmethod
@@ -1382,14 +1384,14 @@ class BlockStorageDomain(sd.StorageDomain):
         """ """
         vg = lvm.getVG(self.sdUUID)
         vgMetadataStatus = metadataValidity(vg)
-        return dict(
-            disktotal=vg.size,
-            diskfree=vg.free,
-            mdasize=vg.vg_mda_size,
-            mdafree=vg.vg_mda_free,
-            mdavalid=vgMetadataStatus['mdavalid'],
-            mdathreshold=vgMetadataStatus['mdathreshold'],
-        )
+        return {
+            "disktotal": vg.size,
+            "diskfree": vg.free,
+            "mdasize": vg.vg_mda_size,
+            "mdafree": vg.vg_mda_free,
+            "mdavalid": vgMetadataStatus['mdavalid'],
+            "mdathreshold": vgMetadataStatus['mdathreshold'],
+        }
 
     def rmDCImgDir(self, imgUUID, volsImgs):
         return self._manifest.rmDCImgDir(imgUUID, volsImgs)
@@ -1503,7 +1505,7 @@ class BlockStorageDomain(sd.StorageDomain):
 
         masterfsdev = lvm.lvPath(self.sdUUID, MASTERLV)
         cmd = [constants.EXT_FSCK, "-p", masterfsdev]
-        rc, out, err = misc.execCmd(cmd, sudo=True)
+        rc, _, _ = misc.execCmd(cmd, sudo=True)
 
         # fsck exit codes
         # 0    - No errors
@@ -1515,7 +1517,7 @@ class BlockStorageDomain(sd.StorageDomain):
         # 16   - Usage or syntax error
         # 32   - E2fsck canceled by user request
         # 128  - Shared library error
-        if rc == 1 or rc == 2:
+        if rc in (1, 2):
             # rc is a number
             self.log.info("fsck corrected fs errors (%s)", rc)
         if rc >= 4:
@@ -1685,7 +1687,7 @@ class BlockStorageDomain(sd.StorageDomain):
     def extendVolume(self, volumeUUID, size, refresh=True):
         with self.manifest.metadata_lock:
             self.log.debug(
-                "Extending thinly-provisioned LV for volume %s to " "%d MB",
+                "Extending thinly-provisioned LV for volume %s to %d MB",
                 volumeUUID,
                 size,
             )
@@ -1994,7 +1996,6 @@ def _removeVMSfs(dev):
     Destroy special VM data file system
     """
     # XXX Add at least minimal sanity check:. i.e. fs not mounted
-    pass
 
 
 def _isSD(vg):

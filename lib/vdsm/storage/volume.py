@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from vdsm import utils
 from vdsm.common import exception
 from vdsm.common.marks import deprecated
-from vdsm.common.threadlocal import vars
+from vdsm.common.threadlocal import thread_vars
 
 from vdsm.storage import bitmaps
 from vdsm.storage import clusterlock
@@ -39,7 +39,7 @@ def getBackingVolumePath(imgUUID, volUUID):
     return volUUID
 
 
-class VolumeManifest(object):
+class VolumeManifest:
     log = logging.getLogger('storage.volumemanifest')
 
     # How this volume is presented to a vm.  Must be overriden in derived
@@ -198,7 +198,7 @@ class VolumeManifest(object):
         # TODO: Move this logic to clusterlock and fix callers to handle list
         # of owners instead of None.
         owners = [host_id] if host_id is not None else []
-        return dict(owners=owners, version=version)
+        return {"owners": owners, "version": version}
 
     def metadata2info(self, meta):
         return {
@@ -345,7 +345,7 @@ class VolumeManifest(object):
             self.setMetadata(meta)
         except Exception:
             self.log.error(
-                "Volume.setMetaParam: %s: %s=%s" % (self.volUUID, key, value)
+                "Volume.setMetaParam: %s: %s=%s", self.volUUID, key, value
             )
             raise
 
@@ -382,12 +382,12 @@ class VolumeManifest(object):
         if self.isShared():
             return False
 
-        type = self.getVolType()
+        vol_type = self.getVolType()
         childrenNum = len(self.getChildren())
 
-        if childrenNum == 0 and type != sc.LEAF_VOL:
+        if childrenNum == 0 and vol_type != sc.LEAF_VOL:
             self.setLeaf()
-        elif childrenNum > 0 and type != sc.INTERNAL_VOL:
+        elif childrenNum > 0 and vol_type != sc.INTERNAL_VOL:
             self.setInternal()
 
         return self.isLeaf()
@@ -631,8 +631,8 @@ class VolumeManifest(object):
         """
         Internal utility method used during the share process and by the
         domain V3 upgrade.
+        Do not remove this method or the v3 upgrade will fail.
         """
-        pass  # Do not remove this method or the V3 upgrade will fail.
 
     def getParentVolume(self):
         """
@@ -716,7 +716,6 @@ class VolumeManifest(object):
         Teardown volume.
         If justme is false, the entire COW chain is teared down.
         """
-        pass
 
     @contextmanager
     def operation(self, requested_gen=None, set_illegal=True):
@@ -805,7 +804,7 @@ class VolumeManifest(object):
             return virtual_size
 
         # TODO: use qemu-img measure instead of sc.COW_OVERHEAD.
-        return utils.round(virtual_size * sc.COW_OVERHEAD, cls.align_size)
+        return utils.round_up(virtual_size * sc.COW_OVERHEAD, cls.align_size)
 
     def removeMetadata(self, metaId=None):
         raise NotImplementedError
@@ -936,7 +935,7 @@ class VolumeManifest(object):
         return False
 
 
-class Volume(object):
+class Volume:
     log = logging.getLogger('storage.volume')
     manifestClass = VolumeManifest
 
@@ -1054,7 +1053,7 @@ class Volume(object):
     @classmethod
     def killProcRollback(cls, taskObj, pid, ctime):
         cls.log.info(
-            'ignoring killProcRollback request for pid %s and ' 'ctime %s',
+            'ignoring killProcRollback request for pid %s and ctime %s',
             pid,
             ctime,
         )
@@ -1090,7 +1089,7 @@ class Volume(object):
         self.log.debug("Renaming volume lease %s to %s", self.volUUID, newUUID)
         if recovery:
             clsModule, clsName = self._getModuleAndClass()
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     "Rename lease rollback: " + newUUID,
                     clsModule,
@@ -1109,7 +1108,7 @@ class Volume(object):
         """
         wasleaf = False
         taskName = "parent volume rollback: " + self.volUUID
-        vars.task.pushRecovery(
+        thread_vars.task.pushRecovery(
             task.Recovery(
                 taskName,
                 "volume",
@@ -1132,7 +1131,7 @@ class Volume(object):
                 dstPath,
                 size=capacity,
                 backing=parent,
-                format=sc.fmt2str(volFormat),
+                disk_format=sc.fmt2str(volFormat),
                 qcow2Compat=domain.qcow2_compat(),
                 backingFormat=sc.fmt2str(self.getFormat()),
                 unsafe=True,
@@ -1230,10 +1229,12 @@ class Volume(object):
     @classmethod
     def parentVolumeRollback(cls, taskObj, sdUUID, pimgUUID, pvolUUID):
         cls.log.info(
-            "parentVolumeRollback: sdUUID=%s pimgUUID=%s"
-            " pvolUUID=%s" % (sdUUID, pimgUUID, pvolUUID)
+            "parentVolumeRollback: sdUUID=%s pimgUUID=%s pvolUUID=%s",
+            sdUUID,
+            pimgUUID,
+            pvolUUID,
         )
-        if pvolUUID != sc.BLANK_UUID and pimgUUID != sc.BLANK_UUID:
+        if sc.BLANK_UUID not in (pvolUUID, pimgUUID):
             pvol = sdCache.produce(sdUUID).produceVolume(pimgUUID, pvolUUID)
             pvol.prepare()
             try:
@@ -1246,8 +1247,10 @@ class Volume(object):
     @classmethod
     def startCreateVolumeRollback(cls, taskObj, sdUUID, imgUUID, volUUID):
         cls.log.info(
-            "startCreateVolumeRollback: sdUUID=%s imgUUID=%s "
-            "volUUID=%s " % (sdUUID, imgUUID, volUUID)
+            "startCreateVolumeRollback: sdUUID=%s imgUUID=%s volUUID=%s ",
+            sdUUID,
+            imgUUID,
+            volUUID,
         )
         # This rollback doesn't actually do anything.
         # In general the createVolume rollbacks are a list of small rollbacks
@@ -1258,7 +1261,6 @@ class Volume(object):
         # not a task by itself. In such cases when we will replace the list of
         # small rollbacks with the major one, we want to be able remove only
         # the relevant rollbacks from the rollback list.
-        pass
 
     @classmethod
     def createVolumeRollback(
@@ -1266,8 +1268,12 @@ class Volume(object):
     ):
         cls.log.info(
             "createVolumeRollback: repoPath=%s sdUUID=%s imgUUID=%s "
-            "volUUID=%s imageDir=%s"
-            % (repoPath, sdUUID, imgUUID, volUUID, imageDir)
+            "volUUID=%s imageDir=%s",
+            repoPath,
+            sdUUID,
+            imgUUID,
+            volUUID,
+            imageDir,
         )
         vol = sdCache.produce(sdUUID).produceVolume(imgUUID, volUUID)
         pvol = vol.getParentVolume()
@@ -1331,9 +1337,9 @@ class Volume(object):
         # always round to 4k.
         # TODO: round the value to cls.align_size so that we can remove
         # block updating capacity for RAW volume type bellow.
-        capacity = utils.round(capacity, sc.BLOCK_SIZE_4K)
+        capacity = utils.round_up(capacity, sc.BLOCK_SIZE_4K)
         if initial_size is not None:
-            initial_size = utils.round(initial_size, sc.BLOCK_SIZE_4K)
+            initial_size = utils.round_up(initial_size, sc.BLOCK_SIZE_4K)
 
         dom = sdCache.produce(sdUUID)
         dom.validateCreateVolumeParams(
@@ -1413,7 +1419,7 @@ class Volume(object):
             cls.log.info("Creating volume %s", volUUID)
 
             # Rollback sentinel to mark the start of the task
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     task.ROLLBACK_SENTINEL,
                     clsModule,
@@ -1424,7 +1430,7 @@ class Volume(object):
             )
 
             # Create volume rollback
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     "Halfbaked volume rollback",
                     clsModule,
@@ -1458,7 +1464,7 @@ class Volume(object):
                 se.InvalidParameterException,
             ) as e:
                 cls.log.error("Failed to create volume %s: %s", volPath, e)
-                vars.task.popRecovery()
+                thread_vars.task.popRecovery()
                 raise
             # When the volume format is raw what the guest sees is the apparent
             # size of the file/device therefore if the requested size doesn't
@@ -1488,7 +1494,7 @@ class Volume(object):
                     )
                     capacity = apparent_size
 
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     "Create volume metadata rollback",
                     clsModule,
@@ -1527,7 +1533,7 @@ class Volume(object):
             )
 
         # Remove the rollback for the halfbaked volume
-        vars.task.replaceRecoveries(
+        thread_vars.task.replaceRecoveries(
             task.Recovery(
                 "Create volume rollback",
                 clsModule,
@@ -1546,13 +1552,11 @@ class Volume(object):
         """
         Extend the apparent size of logical volume (thin provisioning)
         """
-        pass
 
     def reduce(self, new_size, allowActive=False):
         """
         reduce a logical volume
         """
-        pass
 
     def syncMetadata(self):
         volFormat = self.getFormat()
@@ -1586,7 +1590,7 @@ class Volume(object):
     @classmethod
     def extendSizeFinalize(cls, taskObj, sdUUID, imgUUID, volUUID):
         cls.log.debug(
-            "finalizing size extension for volume %s on domain " "%s",
+            "finalizing size extension for volume %s on domain %s",
             volUUID,
             sdUUID,
         )
@@ -1648,7 +1652,7 @@ class Volume(object):
                 cur_raw_capacity,
                 new_capacity,
             )
-            vars.task.pushRecovery(
+            thread_vars.task.pushRecovery(
                 task.Recovery(
                     "Extend size for volume: " + self.volUUID,
                     "volume",
